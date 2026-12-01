@@ -8,11 +8,14 @@ HarvestGo is a standalone web-based management and reporting platform developed 
 
 ## 🚀 Key Features & Modules
 
-- **Harvest & Sales Records:** Track crop production, yields, operational expenses, and sales data (raw and value-added items).
+- **Harvest & Sales Records:** Track crop production, yields, operational expenses (including optional quantity and unit), and raw/value-added sales. Raw sales can be linked to a harvest; the database atomically prevents linked sales from exceeding the harvest quantity.
+- **Data-backed Dashboard:** Review quarter totals, monthly harvest and financial trends, and the raw/value-added sales mix. Charts are calculated from authenticated records; empty periods are not filled with sample data.
+- **Crop Requests and Farm Supplies:** Submit crop requests for manager review, monitor inventory and low-stock levels, and keep an audit trail of stock movements.
 - **Training & Seminar Records:** Monitor service activities (trainings, technical assistance, IEC distribution) and capture participant head-counts disaggregated by demographic types (Male/Female counts, strictly non-personally identifiable).
 - **ATI-Form Template Generator:** Automatically generate the official quarterly accomplishment report conforming to **ATI-QF/PAD-119 Rev. 00** (5-page landscape layout) via Puppeteer.
-- **Flexible Report Templates:** General Managers can create and edit v2 templates with page-specific sizes, headers and footers, flow or positioned elements, tables, signatures, and photo groups. Drafts are separately saved and can be previewed as PDFs before publishing an immutable version; the official ATI layout remains on its existing renderer.
+- **Flexible Report Templates:** General Managers can create and edit v2 templates with page-specific sizes, headers and footers, flow or positioned elements, tables, signatures, and photo groups. Drag elements to reorder or position them, resize positioned elements, and move pages with drag-and-drop or keyboard-accessible controls. Drafts are separately saved and can be previewed as PDFs before publishing an immutable version; earlier published versions can be restored as a new active version. The official ATI layout remains on its existing renderer.
 - **Operational Issues Tracker:** Log farm problems, actions taken, and recommendations.
+- **Documentation:** Replace an uploaded photo while retaining its caption, date, linked activity, and uploader. Replacement is limited to the uploader or General Manager.
 - **Security & Identity Management:** Role-based access control (General Manager vs. Administrative Staff), Row-Level Security (RLS), secure cookie-based session handling, and CSRF protection.
 
 ---
@@ -72,7 +75,7 @@ SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 
 3. Database Migrations
-Apply the migrations in `supabase/migrations/` in order to your Supabase project instance using the Supabase CLI or SQL editor. Migration 0005 adds General-Manager-only storage for flexible template drafts and atomically clears a draft when its v2 version is published.
+Review and apply migrations in `supabase/migrations/` manually, in order, using the Supabase CLI or SQL editor. Never apply them automatically to production. Migration 0005 adds General-Manager-only storage for flexible template drafts and atomically clears a draft when its v2 version is published. Migration 0006 defines RLS-protected crop requests and farm supply inventory with atomic stock-movement recording; migration 0007 adds nullable crop stock balances and atomic request approval/deduction; migration 0008 adds optional expense quantities and atomic harvest-linked raw-sale quantity tracking. These migrations have not been applied to the connected Supabase project, where the new public request and supply tables are currently absent. The Crop Requests, Farm Supplies, expense-quantity, crop-stock, and harvest-linked sale features require their migrations before they can use the database.
 
 4. Running the Development Servers
 To build the shared package and start both the API server (port 4000) and the Next.js web application (port 3000) concurrently, run:

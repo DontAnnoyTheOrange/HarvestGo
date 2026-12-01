@@ -430,6 +430,7 @@ export const reportTemplateRecordSchema = z.object({
 });
 export type ReportTemplateRecord = z.infer<typeof reportTemplateRecordSchema>;
 export const activeTemplateSchema = z.object({ template: reportTemplateRecordSchema.nullable() });
+export const reportTemplateHistorySchema = z.object({ templates: z.array(reportTemplateRecordSchema) });
 export const reportTemplateDraftResponseSchema = z.object({
   draft: z.object({ document: reportTemplateDocumentSchema, updatedAt: z.string() }).nullable(),
 });

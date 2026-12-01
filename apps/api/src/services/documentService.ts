@@ -149,6 +149,68 @@ export async function updateDocument(actor: AuthContext, id: string, input: Upda
   return toRecord(data);
 }
 
+/** Replaces a photo without changing who owns it or its report metadata. */
+export async function replaceDocumentPhoto(
+  actor: AuthContext,
+  id: string,
+  file: { buffer: Buffer; originalname: string },
+): Promise<DocumentRecord> {
+  const found = await actor.db
+    .from('documents')
+    .select('id, kind, storage_path, uploaded_by')
+    .eq('id', id)
+    .maybeSingle();
+  if (found.error) throwDbError(found.error, 'Document');
+  if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Document not found.');
+  if (actor.role !== 'general_manager' && found.data.uploaded_by !== actor.userId) {
+    throw new HttpError(403, 'FORBIDDEN', 'You can only replace photos you uploaded yourself.');
+  }
+  if (found.data.kind !== 'photo') {
+    throw new HttpError(400, 'NOT_A_PHOTO', 'Only photo files can be replaced.');
+  }
+
+  const prepared = await prepareUpload(file.buffer);
+  if (!prepared.isImage) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Please choose a JPEG or PNG photo.', {
+      file: ['Only JPEG and PNG photos can replace a photo.'],
+    });
+  }
+  const now = new Date();
+  const newPath = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}.${prepared.ext}`;
+  const storage = actor.db.storage.from(DOCUMENTS_BUCKET);
+  const uploaded = await storage.upload(newPath, prepared.buffer, { contentType: prepared.mime, upsert: false });
+  if (uploaded.error) {
+    console.error('[documents] replacement upload failed:', uploaded.error.message);
+    throw new ServiceUnavailableError(`replacement upload failed: ${uploaded.error.message}`);
+  }
+
+  const { data, error } = await actor.db
+    .from('documents')
+    .update({
+      storage_path: newPath,
+      original_name: safeFileName(file.originalname, prepared.ext),
+      mime_type: prepared.mime,
+      size_bytes: prepared.buffer.length,
+    })
+    .eq('id', id)
+    .eq('storage_path', found.data.storage_path)
+    .select(SELECT)
+    .maybeSingle();
+
+  if (error || !data) {
+    const cleanup = await storage.remove([newPath]);
+    if (cleanup.error) console.error('[documents] failed replacement upload could not be cleaned up:', newPath, cleanup.error.message);
+    if (error) throwDbError(error, 'Document');
+    throw new HttpError(409, 'RECORD_CHANGED', 'This photo changed while you were replacing it. Reload and try again.');
+  }
+
+  const removed = await storage.remove([found.data.storage_path as string]);
+  if (removed.error) {
+    console.error('[documents] replaced photo left an old private file in storage:', found.data.storage_path, removed.error.message);
+  }
+  return toRecord(data);
+}
+
 /** A link that works for 5 minutes, so the private file can be viewed or downloaded. */
 export async function createDocumentUrl(actor: AuthContext, id: string): Promise<DocumentUrl> {
   const found = await actor.db.from('documents').select('storage_path').eq('id', id).maybeSingle();

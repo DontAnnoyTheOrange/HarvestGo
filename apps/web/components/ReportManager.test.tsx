@@ -127,4 +127,47 @@ describe('report template editor wiring', () => {
       view.unmount();
     }
   });
+
+  it('loads published versions and restores an older version as a new active version', async () => {
+    const record = {
+      id: 'template-old',
+      name: 'Official ATI-QF/PAD-119 Rev. 00',
+      version: 1,
+      isActive: false,
+      config: OFFICIAL_TEMPLATE_CONFIG,
+      createdAt: '2026-09-01T00:00:00Z',
+    };
+    mocks.templateState = {
+      status: 'ready',
+      data: { template: { ...record, id: 'template-current', version: 2, isActive: true } },
+    };
+    mocks.apiFetch.mockImplementation(async (path: string) => {
+      if (path === '/report-templates/history') return { templates: [record] };
+      if (path === '/report-templates/restore') {
+        return { template: { ...record, id: 'template-new', version: 3, isActive: true } };
+      }
+      return reportList;
+    });
+
+    const view = await renderManager();
+    try {
+      await act(async () => findButton(view.container, 'Template history').click());
+      expect(view.container.textContent).toContain('Official ATI-QF/PAD-119 Rev. 00 v1');
+      await act(async () => findButton(view.container, 'Restore as active').click());
+      expect(view.container.querySelector('[aria-label="Restore this template version?"]')).not.toBeNull();
+      await act(async () => {
+        findButton(view.container, 'Restore version').click();
+        await Promise.resolve();
+      });
+
+      expect(mocks.apiFetch).toHaveBeenCalledWith('/report-templates/restore', {
+        method: 'POST',
+        json: { id: 'template-old' },
+      });
+      expect(mocks.reload).toHaveBeenCalled();
+      expect(view.container.textContent).toContain('restored as version 3');
+    } finally {
+      view.unmount();
+    }
+  });
 });

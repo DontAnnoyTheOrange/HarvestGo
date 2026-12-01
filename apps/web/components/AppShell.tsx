@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ROLE_LABELS, type Role, type SessionUser } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { useSession } from '@/lib/useSession';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 const UserContext = createContext<SessionUser | null>(null);
 
@@ -21,6 +22,8 @@ const icons = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10',
   harvest: 'M12 22V10M12 10C12 6 9 4 5 4c0 4 2 6 7 6zM12 13c0-3 2-5 6-5 0 3-2 5-6 5z',
   crops: 'M4 20h16M7 20V9l5-5 5 5v11M10 20v-5h4v5',
+  requests: 'M8 5h8M8 9h8M8 13h5M5 3h14v18H5zM15 17l2 2 4-5',
+  supplies: 'M4 7h16v13H4zM8 7V4h8v3M4 11h16M10 11v3h4v-3',
   users: 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c0-4 3.5-6 8-6s8 2 8 6',
   expenses: 'M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2',
   sales: 'M3 5h2l2 10h10l2-7H6M9 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z',
@@ -41,38 +44,39 @@ function Icon({ name }: { name: keyof typeof icons }) {
 interface NavItem { href: string; label: string; icon: keyof typeof icons }
 interface NavGroup { label?: string; items: NavItem[] }
 
-/** The menu. New screens in later steps are added here. */
 function menuFor(role: Role): NavGroup[] {
   const groups: NavGroup[] = [
     { items: [{ href: '/dashboard', label: 'Dashboard', icon: 'dashboard' }] },
     {
-      label: 'Farm records',
+      label: 'Farm management',
       items: [
-        { href: '/harvests', label: 'Harvests', icon: 'harvest' },
+        ...(role === 'general_manager' ? [{ href: '/admin/crops', label: 'Crop Management', icon: 'crops' as const }] : []),
+        { href: '/crop-requests', label: 'Crop Requests', icon: 'requests' },
+        { href: '/farm-supplies', label: 'Farm Supplies', icon: 'supplies' },
+        { href: '/harvests', label: 'Harvest & Sales', icon: 'harvest' },
         { href: '/expenses', label: 'Expenses', icon: 'expenses' },
-        { href: '/sales', label: 'Sales', icon: 'sales' },
       ],
     },
     {
-      label: 'Services, issues and files',
+      label: 'Farm records',
       items: [
-        { href: '/activities', label: 'Activities', icon: 'activities' },
-        { href: '/issues', label: 'Issues', icon: 'issues' },
-        { href: '/documents', label: 'Documents', icon: 'documents' },
+        { href: '/issues', label: 'Farm Concerns', icon: 'issues' },
+        { href: '/documents', label: 'Documentation', icon: 'documents' },
       ],
     },
+    { label: 'Activities', items: [{ href: '/activities', label: 'Farm Activities', icon: 'activities' }] },
   ];
   groups.push({
-    label: 'Compliance report',
-    items: [{ href: '/reports', label: 'Reports', icon: 'reports' }],
+    label: 'Reporting',
+    items: [
+      { href: '/reports', label: 'Report Template Library', icon: 'reports' },
+      ...(role === 'general_manager' ? [{ href: '/reports/editor', label: 'Report Editor', icon: 'documents' as const }] : []),
+    ],
   });
   if (role === 'general_manager') {
     groups.push({
       label: 'Administration',
-      items: [
-        { href: '/admin/crops', label: 'Crops', icon: 'crops' },
-        { href: '/admin/users', label: 'Users', icon: 'users' },
-      ],
+      items: [{ href: '/admin/users', label: 'Users', icon: 'users' }],
     });
   }
   return groups;
@@ -89,6 +93,8 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
   const { state, reload } = useSession();
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -131,14 +137,14 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
 
   const { user } = state;
   const allowed = !requireRole || user.role === requireRole;
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) => pathname === href || (href !== '/reports' && pathname.startsWith(`${href}/`));
 
   return (
     <UserContext.Provider value={user}>
       <div className="min-h-screen md:flex">
         {/* Top bar: phones and small tablets only */}
-        <header className="sticky top-0 z-20 flex items-center justify-between bg-leaf-700 px-4 py-3 text-white md:hidden">
-          <span className="text-lg font-bold">HarvestGo</span>
+        <header className="sticky top-0 z-20 flex items-center justify-between bg-leaf-900 px-4 py-3 text-white md:hidden">
+          <span className="flex items-center gap-2 text-lg font-bold"><Icon name="harvest" /> HarvestGo</span>
           <button
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu" aria-expanded={menuOpen} aria-controls="sidebar"
@@ -153,12 +159,12 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
         {/* The vertical sidebar */}
         <aside
           id="sidebar"
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-leaf-700 text-white transition-transform duration-200 md:sticky md:inset-y-auto md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-leaf-900 text-white shadow-xl transition-transform duration-200 md:sticky md:inset-y-auto md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible ${
             menuOpen ? 'translate-x-0' : '-translate-x-full invisible'
           }`}
         >
-          <div className="flex items-center justify-between px-5 py-5">
-            <span className="text-2xl font-bold">HarvestGo</span>
+          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+            <span className="flex items-center gap-2 text-xl font-bold tracking-tight"><Icon name="harvest" /> HarvestGo</span>
             <button
               ref={closeRef} onClick={() => setMenuOpen(false)} aria-label="Close menu"
               className="rounded-lg border-2 border-white/70 px-2 py-0.5 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-white/40 md:hidden"
@@ -167,17 +173,17 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
             </button>
           </div>
 
-          <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+          <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-5 pb-4">
             {menuFor(user.role).map((group, i) => (
               <div key={group.label ?? `group-${i}`}>
-                {group.label && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-white/60">{group.label}</p>}
+                {group.label && <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">{group.label}</p>}
                 <ul className="space-y-1">
                   {group.items.map((item) => (
                     <li key={item.href}>
                       <Link
                         href={item.href}
                         aria-current={isActive(item.href) ? 'page' : undefined}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/70 aria-[current=page]:bg-white aria-[current=page]:text-leaf-900"
+                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 aria-[current=page]:bg-soft-green aria-[current=page]:font-semibold aria-[current=page]:text-leaf-900"
                       >
                         <Icon name={item.icon} />
                         {item.label}
@@ -193,16 +199,24 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
             <p className="text-sm font-semibold">{user.fullName}</p>
             <p className="text-xs text-white/70">{ROLE_LABELS[user.role]}</p>
             <button
+              type="button"
+              onClick={() => { setMenuOpen(false); setChangePasswordOpen(true); setAccountNotice(null); }}
+              className="mt-3 w-full rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40"
+            >
+              Change password
+            </button>
+            <button
               onClick={() => void logout()} disabled={loggingOut}
-              className="mt-3 w-full rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:opacity-60"
+              className="mt-2 w-full rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:opacity-60"
             >
               {loggingOut ? 'Logging out...' : 'Log out'}
             </button>
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 p-6">
-          <div className="mx-auto max-w-5xl">
+        <main className="min-w-0 flex-1 p-4 sm:p-6 xl:p-8">
+          <div className="mx-auto max-w-7xl">
+            {accountNotice && <p role="status" className="mb-4 rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 text-sm font-medium text-leaf-900">{accountNotice}</p>}
             {allowed ? (
               children
             ) : (
@@ -213,6 +227,15 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
           </div>
         </main>
       </div>
+      {changePasswordOpen && (
+        <ChangePasswordDialog
+          onClose={() => setChangePasswordOpen(false)}
+          onSaved={() => {
+            setChangePasswordOpen(false);
+            setAccountNotice('Your password has been changed.');
+          }}
+        />
+      )}
     </UserContext.Provider>
   );
 }

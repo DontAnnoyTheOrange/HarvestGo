@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { QUARTERS, activeTemplateSchema, currentQuarterInManila, reportListSchema, type ReportList, type ReportRecord, type ReportTemplateDocument } from '@harvestgo/shared';
+import Link from 'next/link';
+import {
+  QUARTERS, activeTemplateSchema, currentQuarterInManila, reportListSchema, reportTemplateHistorySchema,
+  type ReportList, type ReportRecord, type ReportTemplateDocument, type ReportTemplateRecord,
+} from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { QUARTER_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
@@ -19,7 +23,18 @@ const size = (b: number | null) => (b === null ? '' : b >= 1024 * 1024 ? `${(b /
 const when = (iso: string) => new Date(iso).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: ReportList };
-type Open = { kind: 'none' } | { kind: 'generate' } | { kind: 'download'; record: ReportRecord } | { kind: 'delete'; record: ReportRecord } | { kind: 'template' } | { kind: 'document-template'; initial?: ReportTemplateDocument };
+type HistoryLoad =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: ReportTemplateRecord[] };
+type Open =
+  | { kind: 'none' }
+  | { kind: 'generate' }
+  | { kind: 'download'; record: ReportRecord }
+  | { kind: 'delete'; record: ReportRecord }
+  | { kind: 'restore-template'; template: ReportTemplateRecord }
+  | { kind: 'template' }
+  | { kind: 'document-template'; initial?: ReportTemplateDocument };
 
 export function ReportManager() {
   const me = useCurrentUser();
@@ -37,6 +52,9 @@ export function ReportManager() {
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [settingUp, setSettingUp] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
+  const [historyLoad, setHistoryLoad] = useState<HistoryLoad>({ status: 'loading' });
   const filtered = year !== '' || quarter !== '';
 
   useEffect(() => {
@@ -57,6 +75,21 @@ export function ReportManager() {
       });
     return () => { cancelled = true; };
   }, [page, year, quarter, reloadKey]);
+
+  useEffect(() => {
+    if (!historyOpen || !isManager) return;
+    let cancelled = false;
+    setHistoryLoad({ status: 'loading' });
+    apiFetch<unknown>('/report-templates/history')
+      .then((raw) => {
+        const parsed = reportTemplateHistorySchema.parse(raw);
+        if (!cancelled) setHistoryLoad({ status: 'ready', data: parsed.templates });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setHistoryLoad({ status: 'error', message: err instanceof Error ? err.message : 'Could not load template history.' });
+      });
+    return () => { cancelled = true; };
+  }, [historyOpen, historyReloadKey, isManager]);
 
   const close = () => setOpen({ kind: 'none' });
   const changeFilter = (apply: () => void) => { apply(); setPage(1); setLoad({ status: 'loading' }); };
@@ -84,10 +117,14 @@ export function ReportManager() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-leaf-700">Reports</h1>
+          <h1 className="text-3xl font-bold text-leaf-700">Report Template Library</h1>
           <p className="text-leaf-900/70">Quarterly Accomplishment Reports for DA-ATI RTC IV-A (form ATI-QF/PAD-119). Made from your records.</p>
         </div>
-        <button onClick={() => { setNotice(null); setOpen({ kind: 'generate' }); }} disabled={!active} className={primaryButton}>Make a report</button>
+        <div className="flex flex-wrap gap-2">
+          {isManager && <Link href="/reports/editor" className={secondaryButton}>Open report editor</Link>}
+          {isManager && <button type="button" onClick={() => setHistoryOpen((open) => !open)} className={secondaryButton}>{historyOpen ? 'Hide template history' : 'Template history'}</button>}
+          <button onClick={() => { setNotice(null); setOpen({ kind: 'generate' }); }} disabled={!active} className={primaryButton}>Make a report</button>
+        </div>
       </div>
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
@@ -127,6 +164,39 @@ export function ReportManager() {
             </div>
           )}
         </div>
+      )}
+
+      {historyOpen && isManager && (
+        <section aria-label="Published template history" className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+          <div>
+            <h2 className="font-bold text-slate-900">Published template versions</h2>
+            <p className="mt-1 text-sm text-slate-600">Restoring a version publishes a new active version. Existing reports keep the layout they were made with.</p>
+          </div>
+          {historyLoad.status === 'loading' && <p role="status" className="text-sm text-slate-600">Loading template versions...</p>}
+          {historyLoad.status === 'error' && <p role="alert" className="text-sm text-red-800">{historyLoad.message}</p>}
+          {historyLoad.status === 'ready' && historyLoad.data.length === 0 && <p className="text-sm text-slate-600">No published versions yet.</p>}
+          {historyLoad.status === 'ready' && historyLoad.data.length > 0 && (
+            <ul className="divide-y divide-leaf-100">
+              {historyLoad.data.map((version) => (
+                <li key={version.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="font-medium">{version.name} <span className="text-sm text-slate-500">v{version.version}</span></p>
+                    <p className="text-xs text-slate-500">{when(version.createdAt)}{version.isActive ? ' · Active' : ''}</p>
+                  </div>
+                  {!version.isActive && (
+                    <button
+                      type="button"
+                      onClick={() => setOpen({ kind: 'restore-template', template: version })}
+                      className={secondaryButton}
+                    >
+                      Restore as active
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-3">
@@ -246,6 +316,27 @@ export function ReportManager() {
           message={`The Q${open.record.periodQuarter} ${open.record.periodYear} report made on ${when(open.record.generatedAt)} will be removed for good, including the stored PDF. Copies you already downloaded are not affected.`}
           confirmLabel="Delete" onClose={close}
           onConfirm={async () => { await apiFetch(`/reports/${open.record.id}`, { method: 'DELETE' }); close(); setNotice('Report deleted.'); setReloadKey((k) => k + 1); }}
+        />
+      )}
+      {open.kind === 'restore-template' && (
+        <ConfirmDialog
+          title="Restore this template version?"
+          message={`Version ${open.template.version} of "${open.template.name}" will be copied into a new version and used for future reports. Existing reports will not change.`}
+          confirmLabel="Restore version"
+          destructive={false}
+          onClose={close}
+          onConfirm={async () => {
+            const raw = await apiFetch<unknown>('/report-templates/restore', {
+              method: 'POST',
+              json: { id: open.template.id },
+            });
+            const restored = activeTemplateSchema.parse(raw).template;
+            if (!restored) throw new Error('The restored template could not be verified.');
+            setNotice(`Version ${open.template.version} was restored as version ${restored.version}.`);
+            close();
+            template.reload();
+            setHistoryReloadKey((key) => key + 1);
+          }}
         />
       )}
     </div>

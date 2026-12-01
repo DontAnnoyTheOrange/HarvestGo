@@ -1,9 +1,13 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { reportTemplateDocumentSchema, reportTemplatePreviewSchema, reportTemplateVersionSchema } from '@harvestgo/shared';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { validateBody } from '../middleware/validate.js';
-import { getActiveTemplate, getTemplateDraft, installOfficialTemplate, saveTemplateConfig, saveTemplateDraft, deleteTemplateDraft } from '../services/templateService.js';
+import {
+  deleteTemplateDraft, getActiveTemplate, getTemplateDraft, getTemplateHistory, installOfficialTemplate,
+  restoreTemplateVersion, saveTemplateConfig, saveTemplateDraft,
+} from '../services/templateService.js';
 import { previewTemplatePdf } from '../services/reportService.js';
 
 export function createReportTemplatesRouter() {
@@ -13,6 +17,14 @@ export function createReportTemplatesRouter() {
   // Everyone logged in can see which template is in use (the report screen needs its photo limit).
   router.get('/active', async (req, res) => {
     res.json({ template: await getActiveTemplate(req.auth!) });
+  });
+
+  router.get('/history', requireRole('general_manager'), async (req, res) => {
+    res.json({ templates: await getTemplateHistory(req.auth!) });
+  });
+
+  router.post('/restore', requireRole('general_manager'), validateBody(z.object({ id: z.uuid() })), async (req, res) => {
+    res.status(201).json({ template: await restoreTemplateVersion(req.auth!, req.body.id) });
   });
 
   // Only the General Manager sets up the official template.

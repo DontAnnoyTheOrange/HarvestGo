@@ -55,6 +55,12 @@ function button(container: HTMLElement, label: string): HTMLButtonElement {
   return found;
 }
 
+function pointerEvent(type: string, values: { pointerId: number; clientX: number; clientY: number }) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  for (const [key, value] of Object.entries(values)) Object.defineProperty(event, key, { value });
+  return event;
+}
+
 describe('DocumentTemplateEditor', () => {
   it('offers blank and starter creation choices when there is no active v2 template', async () => {
     const view = await renderEditor();
@@ -127,6 +133,77 @@ describe('DocumentTemplateEditor', () => {
     } finally {
       act(() => root.unmount());
       container.remove();
+    }
+  });
+
+  it('reorders flow elements and supports bounded pointer movement and resizing', async () => {
+    const view = await renderEditor();
+    try {
+      await act(async () => button(view.container, 'Blank flexible report').click());
+      const picker = view.container.querySelector<HTMLSelectElement>('select[aria-label="Add element"]');
+      if (!picker) throw new Error('Element picker was not found.');
+      for (const type of ['report_title', 'paragraph']) {
+        await act(async () => {
+          picker.value = type;
+          picker.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      }
+
+      const canvas = view.container.querySelector('[aria-label="Page 1 canvas"]');
+      const items = canvas?.querySelectorAll<HTMLButtonElement>('button[draggable="true"]');
+      if (!canvas || !items || items.length !== 2) throw new Error('Flow elements were not rendered.');
+      const transfer = { effectAllowed: '', dropEffect: '', setData: vi.fn(), getData: vi.fn(() => '') };
+      const start = new Event('dragstart', { bubbles: true });
+      Object.defineProperty(start, 'dataTransfer', { value: transfer });
+      await act(async () => items[0]!.dispatchEvent(start));
+      expect(transfer.setData).toHaveBeenCalledWith('text/plain', expect.any(String));
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.defineProperty(over, 'dataTransfer', { value: transfer });
+      await act(async () => items[1]!.parentElement!.dispatchEvent(over));
+      const drop = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(drop, 'dataTransfer', { value: transfer });
+      await act(async () => items[1]!.parentElement!.dispatchEvent(drop));
+      const reordered = Array.from(canvas.querySelectorAll<HTMLButtonElement>('button[draggable="true"]'));
+      expect(reordered[0]?.getAttribute('aria-label')).toContain('Enter text.');
+
+      const placement = Array.from(view.container.querySelectorAll('label'))
+        .find((label) => label.textContent?.startsWith('Placement'))
+        ?.querySelector('select');
+      if (!placement) throw new Error('Placement control was not found.');
+      await act(async () => {
+        placement.value = 'positioned';
+        placement.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+
+      const content = canvas.firstElementChild as HTMLDivElement;
+      Object.defineProperty(content, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({ left: 0, top: 0, width: 400, height: 600 }),
+      });
+      Object.defineProperty(HTMLButtonElement.prototype, 'setPointerCapture', { configurable: true, value: vi.fn() });
+      const moveButton = Array.from(canvas.querySelectorAll<HTMLButtonElement>('button'))
+        .find((candidate) => candidate.getAttribute('aria-label')?.includes('Drag to reposition'));
+      if (!moveButton) throw new Error('Positioned element was not rendered.');
+      await act(async () => moveButton.dispatchEvent(pointerEvent('pointerdown', { pointerId: 7, clientX: 10, clientY: 10 })));
+      await act(async () => moveButton.dispatchEvent(pointerEvent('pointermove', { pointerId: 7, clientX: 110, clientY: 130 })));
+      await act(async () => moveButton.dispatchEvent(pointerEvent('pointerup', { pointerId: 7, clientX: 110, clientY: 130 })));
+
+      const field = (name: string) => {
+        const label = Array.from(view.container.querySelectorAll('label')).find((candidate) => candidate.textContent?.startsWith(name));
+        return label?.querySelector('input')?.value;
+      };
+      expect(field('X (%)')).toBe('30');
+      expect(field('Y (%)')).toBe('25');
+
+      const resize = canvas.querySelector<HTMLButtonElement>('button[aria-label^="Resize"]');
+      if (!resize) throw new Error('Resize handle was not rendered.');
+      await act(async () => resize.dispatchEvent(pointerEvent('pointerdown', { pointerId: 8, clientX: 110, clientY: 130 })));
+      await act(async () => resize.dispatchEvent(pointerEvent('pointermove', { pointerId: 8, clientX: 150, clientY: 190 })));
+      await act(async () => resize.dispatchEvent(pointerEvent('pointerup', { pointerId: 8, clientX: 150, clientY: 190 })));
+      expect(field('WIDTH (%)')).toBe('60');
+      expect(field('HEIGHT (%)')).toBe('25');
+    } finally {
+      view.unmount();
     }
   });
 });

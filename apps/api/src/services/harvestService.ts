@@ -13,7 +13,7 @@ import { throwDbError } from '../utils/dbErrors.js';
 
 // "crops(...)" and "profiles(...)" pull in the crop name and the recorder's name in the same request.
 const SELECT =
-  'id, crop_id, harvest_date, quantity, unit, notes, created_by, created_at, crops(name, crop_categories(name)), profiles(full_name)';
+  'id, crop_id, harvest_date, quantity, unit, linked_sales_quantity, notes, created_by, created_at, crops(name, crop_categories(name)), profiles(full_name)';
 
 const catRow = z.object({ name: z.string() });
 const cropEmbed = z.object({ name: z.string(), crop_categories: z.union([catRow, z.array(catRow)]).nullable() });
@@ -26,6 +26,7 @@ const row = z.object({
   harvest_date: z.string(),
   quantity: z.coerce.number(),
   unit: unitSchema,
+  linked_sales_quantity: z.coerce.number().default(0),
   notes: z.string().nullable(),
   created_by: z.string(),
   created_at: z.string(),
@@ -44,6 +45,7 @@ function toRecord(raw: unknown): HarvestRecord {
     harvestDate: r.harvest_date,
     quantity: r.quantity,
     unit: r.unit,
+    linkedSalesQuantity: r.linked_sales_quantity,
     notes: r.notes,
     createdBy: r.created_by,
     createdByName: oneOf(r.profiles)?.full_name ?? '',

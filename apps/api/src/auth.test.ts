@@ -6,12 +6,14 @@ import { ACCESS_COOKIE, CSRF_HEADER, CSRF_VALUE, REFRESH_COOKIE } from '@harvest
 // Replace the real Supabase with a pretend one we can control.
 const fake = vi.hoisted(() => ({
   signIn: vi.fn(),
+  changeOwnPassword: vi.fn(),
   resolveSession: vi.fn(),
   refreshSession: vi.fn(),
   revokeSession: vi.fn(),
 }));
 vi.mock('./services/authService.js', () => ({
   signIn: fake.signIn,
+  changeOwnPassword: fake.changeOwnPassword,
   resolveSession: fake.resolveSession,
   resolveAfterLogin: fake.resolveSession,
   refreshSession: fake.refreshSession,
@@ -102,6 +104,41 @@ describe('POST /api/v1/auth/logout', () => {
     expect(cookies).toContain(`${ACCESS_COOKIE}=;`);
     expect(cookies).toContain(`${REFRESH_COOKIE}=;`);
     expect(fake.revokeSession).toHaveBeenCalled();
+  });
+});
+
+describe('PUT /api/v1/auth/password', () => {
+  const put = (path: string) => request(createApp()).put(path).set(CSRF_HEADER, CSRF_VALUE);
+
+  it('requires a valid authenticated session', async () => {
+    const res = await put('/api/v1/auth/password').send({ currentPassword: 'old-password', newPassword: 'NewPassword123' });
+    expect(res.status).toBe(401);
+    expect(fake.changeOwnPassword).not.toHaveBeenCalled();
+  });
+
+  it('validates the new password before changing it', async () => {
+    fake.resolveSession.mockResolvedValue(staffCtx);
+    const res = await put('/api/v1/auth/password')
+      .set('Cookie', `${ACCESS_COOKIE}=acc-1`)
+      .send({ currentPassword: 'old-password', newPassword: 'short' });
+    expect(res.status).toBe(400);
+    expect(fake.changeOwnPassword).not.toHaveBeenCalled();
+  });
+
+  it('changes the caller password and refreshes the session cookies', async () => {
+    fake.resolveSession.mockResolvedValue(staffCtx);
+    fake.changeOwnPassword.mockResolvedValue(tokens);
+    const res = await put('/api/v1/auth/password')
+      .set('Cookie', `${ACCESS_COOKIE}=acc-1`)
+      .send({ currentPassword: 'old-password', newPassword: 'NewPassword123' });
+    expect(res.status).toBe(200);
+    expect(fake.changeOwnPassword).toHaveBeenCalledWith(staffCtx, {
+      currentPassword: 'old-password',
+      newPassword: 'NewPassword123',
+    });
+    const cookies = (res.headers['set-cookie'] as unknown as string[]).join('\n');
+    expect(cookies).toContain(`${ACCESS_COOKIE}=acc-1`);
+    expect(cookies).toContain(`${REFRESH_COOKIE}=ref-1`);
   });
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   currentQuarterInManila,
   reportTemplateDraftResponseSchema,
@@ -14,10 +14,21 @@ type TemplatePage = ReportTemplateDocument['pages'][number];
 type TemplateElement = TemplatePage['elements'][number];
 type ElementType = TemplateElement['type'];
 type FlowElement = Exclude<TemplateElement, { type: 'page_break' }>;
+type PositionedPlacement = Extract<FlowElement['placement'], { mode: 'positioned' }>;
 type StyledElement = Extract<TemplateElement, { type: 'report_title' | 'section_heading' | 'paragraph' | 'static_label' | 'dynamic_field' | 'signature' | 'page_number' }>;
 type TableElement = Extract<TemplateElement, { type: 'table' }>;
 type TableBinding = TableElement['binding'];
 type TableField = TableElement['columns'][number]['field'];
+type CanvasGesture = {
+  pageId: string;
+  elementId: string;
+  pointerId: number;
+  mode: 'move' | 'resize';
+  startX: number;
+  startY: number;
+  bounds: { left: number; top: number; width: number; height: number };
+  placement: PositionedPlacement;
+};
 
 const tableFields: Record<TableBinding, TableField[]> = {
   'report.services': ['serviceType', 'activities', 'titles', 'male', 'female'],
@@ -177,10 +188,12 @@ export function DocumentTemplateEditor({
   initial,
   onSaved,
   onClose,
+  standalone = false,
 }: {
   initial?: ReportTemplateDocument;
   onSaved: () => void;
   onClose: () => void;
+  standalone?: boolean;
 }) {
   const [document, setDocument] = useState<ReportTemplateDocument | null>(initial ?? null);
   const [pageId, setPageId] = useState(initial?.pages[0]?.id ?? '');
@@ -195,6 +208,12 @@ export function DocumentTemplateEditor({
   const [draftMessage, setDraftMessage] = useState<string | null>(null);
   const [year, setYear] = useState(currentQuarterInManila().year);
   const [quarter, setQuarter] = useState<number>(currentQuarterInManila().quarter);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const canvasGesture = useRef<CanvasGesture | null>(null);
+  const flowDragId = useRef<string | null>(null);
+  const pageDragId = useRef<string | null>(null);
+  const [dropElementId, setDropElementId] = useState<string | null>(null);
+  const [dropPageId, setDropPageId] = useState<string | null>(null);
 
   const selectedPage = document?.pages.find((page) => page.id === pageId) ?? document?.pages[0];
   const selectedElement = selectedPage?.elements.find((element) => element.id === elementId);
@@ -228,6 +247,89 @@ export function DocumentTemplateEditor({
   function updateDocument(patch: Partial<ReportTemplateDocument>) {
     setDocument((current) => current ? { ...current, ...patch } : current);
     setIssues([]);
+  }
+
+  function updateElementPlacement(pageId: string, elementId: string, placement: FlowElement['placement']) {
+    setDocument((current) => current ? {
+      ...current,
+      pages: current.pages.map((page) => page.id !== pageId ? page : {
+        ...page,
+        elements: page.elements.map((element) => element.id === elementId && flowElement(element)
+          ? { ...element, placement }
+          : element),
+      }),
+    } : current);
+    setIssues([]);
+  }
+
+  function startCanvasGesture(event: ReactPointerEvent<HTMLButtonElement>, page: TemplatePage, element: FlowElement, mode: CanvasGesture['mode']) {
+    if (element.placement.mode !== 'positioned') return;
+    const canvas = canvasRef.current;
+    const bounds = canvas?.getBoundingClientRect();
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    canvasGesture.current = {
+      pageId: page.id,
+      elementId: element.id,
+      pointerId: event.pointerId,
+      mode,
+      startX: event.clientX,
+      startY: event.clientY,
+      bounds: { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+      placement: element.placement,
+    };
+    setElementId(element.id);
+  }
+
+  function moveCanvasGesture(event: ReactPointerEvent<HTMLButtonElement>) {
+    const gesture = canvasGesture.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const deltaX = ((event.clientX - gesture.startX) / gesture.bounds.width) * 100;
+    const deltaY = ((event.clientY - gesture.startY) / gesture.bounds.height) * 100;
+    const { placement } = gesture;
+    const updated: PositionedPlacement = gesture.mode === 'move'
+      ? {
+        ...placement,
+        x: Math.max(0, Math.min(100 - placement.width, placement.x + deltaX)),
+        y: Math.max(0, Math.min(100 - placement.height, placement.y + deltaY)),
+      }
+      : {
+        ...placement,
+        width: Math.max(1, Math.min(100 - placement.x, placement.width + deltaX)),
+        height: Math.max(1, Math.min(100 - placement.y, placement.height + deltaY)),
+      };
+    updateElementPlacement(gesture.pageId, gesture.elementId, updated);
+  }
+
+  function endCanvasGesture(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (canvasGesture.current?.pointerId === event.pointerId) canvasGesture.current = null;
+  }
+
+  function reorderElements(sourceId: string, targetId: string) {
+    if (!selectedPage || sourceId === targetId) return;
+    const elements = [...selectedPage.elements];
+    const sourceIndex = elements.findIndex((element) => element.id === sourceId);
+    const targetIndex = elements.findIndex((element) => element.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const [element] = elements.splice(sourceIndex, 1);
+    if (!element) return;
+    elements.splice(targetIndex, 0, element);
+    updatePage({ elements });
+  }
+
+  function reorderPages(sourceId: string, targetId: string) {
+    if (!document || sourceId === targetId) return;
+    const pages = [...document.pages];
+    const sourceIndex = pages.findIndex((page) => page.id === sourceId);
+    const targetIndex = pages.findIndex((page) => page.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const [page] = pages.splice(sourceIndex, 1);
+    if (!page) return;
+    pages.splice(targetIndex, 0, page);
+    setDocument({ ...document, pages });
+    setPageId(sourceId);
   }
 
   function updatePage(patch: Partial<TemplatePage>) {
@@ -411,7 +513,7 @@ export function DocumentTemplateEditor({
     if (!selectedElement || selectedElement.type === 'page_break') return;
     if (!document || !selectedPage) return;
     const placement: FlowElement['placement'] = mode === 'positioned'
-      ? { mode, x: 5, y: 5, width: 90, height: 15 }
+      ? { mode, x: 5, y: 5, width: 50, height: 15 }
       : { mode, column: 0, columnSpan: selectedPage.layout.columns };
     setDocument({
       ...document,
@@ -537,6 +639,7 @@ export function DocumentTemplateEditor({
   }
 
   const elementPreview = selectedPage?.elements ?? [];
+  const selectedElementIndex = selectedPage?.elements.findIndex((element) => element.id === selectedElement?.id) ?? -1;
   const sizeAspectRatio = selectedPage
     ? (() => {
       const dimensions = selectedPage.settings.size === 'a4' ? [297, 210]
@@ -547,7 +650,7 @@ export function DocumentTemplateEditor({
     : '8.5 / 11';
 
   return (
-    <Dialog title="Flexible report template editor" onClose={onClose} className="max-w-6xl">
+    <Dialog title="Flexible report template editor" onClose={onClose} className={standalone ? 'max-w-none' : 'max-w-6xl'} inline={standalone}>
       <div className="max-h-[82vh] overflow-y-auto pr-1">
         {!document ? (
           <div className="space-y-4">
@@ -585,10 +688,38 @@ export function DocumentTemplateEditor({
                   <h3 className="font-semibold">Pages</h3>
                   <button type="button" onClick={addPage} disabled={document.pages.length >= 50} className={secondaryButton}>Add page</button>
                 </div>
-                <ol className="space-y-1">
+                <ol className="space-y-1" aria-label="Template pages. Drag pages to reorder, or use the arrow buttons.">
                   {document.pages.map((page, index) => (
-                    <li key={page.id} className="flex gap-1">
-                      <button type="button" onClick={() => { setPageId(page.id); setElementId(null); }} aria-current={page.id === selectedPage?.id ? 'page' : undefined} className={`min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-sm ${page.id === selectedPage?.id ? 'bg-leaf-100 font-semibold' : 'hover:bg-leaf-50'}`}>
+                    <li
+                      key={page.id}
+                      onDragOver={(event) => {
+                        if (!pageDragId.current) return;
+                        event.preventDefault();
+                        setDropPageId(page.id);
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const sourceId = pageDragId.current ?? event.dataTransfer.getData('text/plain');
+                        if (sourceId) reorderPages(sourceId, page.id);
+                        pageDragId.current = null;
+                        setDropPageId(null);
+                      }}
+                      className={`flex gap-1 rounded-lg ${dropPageId === page.id ? 'bg-soft-green' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        draggable
+                        onDragStart={(event) => {
+                          pageDragId.current = page.id;
+                          event.dataTransfer.effectAllowed = 'move';
+                          event.dataTransfer.setData('text/plain', page.id);
+                        }}
+                        onDragEnd={() => { pageDragId.current = null; setDropPageId(null); }}
+                        onClick={() => { setPageId(page.id); setElementId(null); }}
+                        aria-label={`Select and drag ${page.name} to reorder`}
+                        aria-current={page.id === selectedPage?.id ? 'page' : undefined}
+                        className={`min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-sm ${page.id === selectedPage?.id ? 'bg-soft-green font-semibold' : 'hover:bg-leaf-50'}`}
+                      >
                         {index + 1}. {page.name}
                       </button>
                       <button type="button" onClick={() => movePageById(page.id, -1)} disabled={index === 0} aria-label={`Move ${page.name} up`} className="rounded px-2 disabled:opacity-40">↑</button>
@@ -624,17 +755,74 @@ export function DocumentTemplateEditor({
                     </div>
                     <div className="overflow-auto rounded-lg bg-slate-200 p-3">
                       <div style={{ aspectRatio: sizeAspectRatio }} className="relative mx-auto w-full max-w-[34rem] overflow-hidden border border-slate-400 bg-white shadow" aria-label={`${selectedPage.name} canvas`}>
-                        <div className="absolute inset-[8%]">
+                        <div ref={canvasRef} className="absolute inset-[8%]">
                           {elementPreview.map((element, index) => {
                             const positioned = flowElement(element) && element.placement.mode === 'positioned';
+                            const reorderable = element.type === 'page_break' || element.placement.mode === 'flow';
                             const place = flowElement(element) ? element.placement : null;
                             const style = positioned && place?.mode === 'positioned'
                               ? { position: 'absolute' as const, left: `${place.x}%`, top: `${place.y}%`, width: `${place.width}%`, height: `${place.height}%` }
                               : undefined;
                             return (
-                              <button type="button" key={element.id} onClick={() => setElementId(element.id)} style={style} className={`block max-w-full truncate rounded border px-2 py-1 text-left text-xs ${element.id === elementId ? 'border-leaf-700 bg-leaf-100' : 'border-slate-200 bg-white/80'} ${positioned ? '' : 'mb-2 w-full'}`}>
-                                {index + 1}. {visibleText(element)}
-                              </button>
+                              <div
+                                key={element.id}
+                                style={style}
+                                onDragOver={(event) => {
+                                  if (!reorderable || !flowDragId.current) return;
+                                  event.preventDefault();
+                                  setDropElementId(element.id);
+                                }}
+                                onDrop={(event) => {
+                                  if (!reorderable) return;
+                                  event.preventDefault();
+                                  const sourceId = flowDragId.current ?? event.dataTransfer.getData('text/plain');
+                                  if (sourceId) reorderElements(sourceId, element.id);
+                                  flowDragId.current = null;
+                                  setDropElementId(null);
+                                }}
+                                className={`relative ${positioned ? 'h-full' : 'mb-2 w-full'} ${dropElementId === element.id ? 'ring-2 ring-leaf-600' : ''}`}
+                              >
+                                <button
+                                  type="button"
+                                  draggable={reorderable}
+                                  onDragStart={(event) => {
+                                    flowDragId.current = element.id;
+                                    event.dataTransfer.effectAllowed = 'move';
+                                    event.dataTransfer.setData('text/plain', element.id);
+                                  }}
+                                  onDragEnd={() => { flowDragId.current = null; setDropElementId(null); }}
+                                  onClick={() => setElementId(element.id)}
+                                  onPointerDown={(event) => {
+                                    if (positioned && flowElement(element)) startCanvasGesture(event, selectedPage, element, 'move');
+                                  }}
+                                  onPointerMove={moveCanvasGesture}
+                                  onPointerUp={endCanvasGesture}
+                                  onPointerCancel={endCanvasGesture}
+                                  onLostPointerCapture={endCanvasGesture}
+                                  aria-label={`${visibleText(element)}${positioned ? '. Drag to reposition; use the resize handle to resize.' : '. Drag to reorder.'}`}
+                                  aria-pressed={element.id === elementId}
+                                  className={`block h-full max-w-full truncate rounded border px-2 py-1 text-left text-xs ${element.id === elementId ? 'border-leaf-700 bg-soft-green' : 'border-slate-200 bg-white/80'} ${positioned ? 'w-full cursor-move select-none' : 'w-full'}`}
+                                  style={positioned ? { touchAction: 'none' } : undefined}
+                                >
+                                  {index + 1}. {visibleText(element)}
+                                </button>
+                                {positioned && flowElement(element) && (
+                                  <button
+                                    type="button"
+                                    aria-label={`Resize ${visibleText(element)}`}
+                                    title="Drag to resize"
+                                    onPointerDown={(event) => startCanvasGesture(event, selectedPage, element, 'resize')}
+                                    onPointerMove={moveCanvasGesture}
+                                    onPointerUp={endCanvasGesture}
+                                    onPointerCancel={endCanvasGesture}
+                                    onLostPointerCapture={endCanvasGesture}
+                                    className="absolute bottom-0 right-0 h-5 w-5 cursor-nwse-resize rounded-tl bg-leaf-700 text-xs font-bold text-white"
+                                    style={{ touchAction: 'none' }}
+                                  >
+                                    ↘
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                           {elementPreview.length === 0 && <p className="text-center text-sm text-slate-400">Add an element from the menu.</p>}
@@ -783,7 +971,10 @@ export function DocumentTemplateEditor({
                             {selectedElement.type === 'divider' && <div className="grid grid-cols-2 gap-2"><label className="text-xs">Color<input value={selectedElement.color} onChange={(event) => updateElement({ color: event.target.value })} className={fieldClass} /></label><label className="text-xs">Thickness (mm)<input type="number" min={0.1} max={5} value={selectedElement.thicknessMm} onChange={(event) => updateElement({ thicknessMm: Number(event.target.value) })} className={fieldClass} /></label></div>}
                             {selectedElement.type === 'page_number' && <label className="block text-xs">Format<input value={selectedElement.format} onChange={(event) => updateElement({ format: event.target.value })} className={fieldClass} /><span className="block text-leaf-900/60">Use {'{page}'} and {'{pages}'} tokens.</span></label>}
                             <div className="flex justify-between gap-2 border-t border-leaf-100 pt-2">
-                              <div className="flex gap-2"><button type="button" onClick={() => moveElement(-1)} className={secondaryButton}>↑</button><button type="button" onClick={() => moveElement(1)} className={secondaryButton}>↓</button></div>
+                              <div className="flex gap-2">
+                                <button type="button" aria-label="Move element up" disabled={selectedElementIndex <= 0} onClick={() => moveElement(-1)} className={secondaryButton}>↑</button>
+                                <button type="button" aria-label="Move element down" disabled={selectedElementIndex < 0 || selectedElementIndex >= selectedPage.elements.length - 1} onClick={() => moveElement(1)} className={secondaryButton}>↓</button>
+                              </div>
                               <button type="button" onClick={removeElement} className="rounded-lg border-2 border-red-700 px-3 py-2 text-sm font-semibold text-red-700">Remove element</button>
                             </div>
                           </div>

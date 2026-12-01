@@ -6,6 +6,7 @@ const fake = vi.hoisted(() => ({
   resolveSession: vi.fn(),
   previewReport: vi.fn(), previewTemplatePdf: vi.fn(), listReports: vi.fn(), generateReport: vi.fn(), createReportUrl: vi.fn(), deleteReport: vi.fn(),
   getActiveTemplate: vi.fn(), installOfficialTemplate: vi.fn(), saveTemplateConfig: vi.fn(),
+  getTemplateHistory: vi.fn(), restoreTemplateVersion: vi.fn(),
   getTemplateDraft: vi.fn(), saveTemplateDraft: vi.fn(), deleteTemplateDraft: vi.fn(),
 }));
 vi.mock('./services/authService.js', () => ({
@@ -17,6 +18,7 @@ vi.mock('./services/reportService.js', () => ({
 }));
 vi.mock('./services/templateService.js', () => ({
   getActiveTemplate: fake.getActiveTemplate, installOfficialTemplate: fake.installOfficialTemplate, saveTemplateConfig: fake.saveTemplateConfig,
+  getTemplateHistory: fake.getTemplateHistory, restoreTemplateVersion: fake.restoreTemplateVersion,
   getTemplateDraft: fake.getTemplateDraft, saveTemplateDraft: fake.saveTemplateDraft, deleteTemplateDraft: fake.deleteTemplateDraft,
 }));
 
@@ -93,6 +95,13 @@ describe('Administrative Staff', () => {
     expect(fake.deleteTemplateDraft).not.toHaveBeenCalled();
   });
 
+  it('cannot read template history or restore an older version', async () => {
+    expect((await as(app().get('/api/v1/report-templates/history'))).status).toBe(403);
+    expect((await as(app().post('/api/v1/report-templates/restore').send({ id: recId }))).status).toBe(403);
+    expect(fake.getTemplateHistory).not.toHaveBeenCalled();
+    expect(fake.restoreTemplateVersion).not.toHaveBeenCalled();
+  });
+
   it('is stopped by an impossible quarter, a repeated photo, or too many photos', async () => {
     expect((await as(app().get('/api/v1/reports/preview?year=2026&quarter=9'))).status).toBe(400);
     expect((await as(app().get('/api/v1/reports/preview'))).status).toBe(400);
@@ -134,6 +143,19 @@ describe('General Manager', () => {
     const res = await as(app().post('/api/v1/report-templates/official'));
     expect(res.status).toBe(201);
     expect(fake.installOfficialTemplate).toHaveBeenCalledWith(gm);
+  });
+
+  it('can read version history and restore a selected version', async () => {
+    fake.getTemplateHistory.mockResolvedValue([{ id: recId, version: 1 }]);
+    expect((await as(app().get('/api/v1/report-templates/history'))).body.templates).toEqual([{ id: recId, version: 1 }]);
+    expect(fake.getTemplateHistory).toHaveBeenCalledWith(gm);
+
+    fake.restoreTemplateVersion.mockResolvedValue({ id: 'template-restored', version: 3 });
+    const restored = await as(app().post('/api/v1/report-templates/restore').send({ id: recId }));
+    expect(restored.status).toBe(201);
+    expect(fake.restoreTemplateVersion).toHaveBeenCalledWith(gm, recId);
+    expect((await as(app().post('/api/v1/report-templates/restore').send({ id: 'not-an-id' }))).status).toBe(400);
+    expect(fake.restoreTemplateVersion).toHaveBeenCalledTimes(1);
   });
 
   it('can publish a validated v2 template version', async () => {

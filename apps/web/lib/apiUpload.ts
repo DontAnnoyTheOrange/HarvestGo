@@ -5,11 +5,11 @@ import { ApiRequestError } from './api';
  * Sends a file (multipart form). Same safety header and error handling as apiFetch.
  * The browser adds the right Content-Type (with the boundary) by itself, so we do not set it.
  */
-export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+export async function apiUpload<T>(path: string, form: FormData, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
-      method: 'POST',
+      method,
       credentials: 'same-origin',
       cache: 'no-store',
       headers: { [CSRF_HEADER]: CSRF_VALUE },

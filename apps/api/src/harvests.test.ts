@@ -92,7 +92,9 @@ describe('General Manager', () => {
   it('can add a crop and switch one off', async () => {
     fake.createCrop.mockResolvedValue({ id: cropId });
     expect((await as(app().post('/api/v1/crops').send({ categoryId: 2, name: '  Okra ' }))).status).toBe(201);
-    expect(fake.createCrop).toHaveBeenCalledWith(gm, { categoryId: 2, name: 'Okra' });
+    expect(fake.createCrop).toHaveBeenCalledWith(gm, {
+      categoryId: 2, name: 'Okra', inventoryQuantity: null, inventoryUnit: null,
+    });
     fake.updateCrop.mockResolvedValue({ id: cropId });
     expect((await as(app().patch(`/api/v1/crops/${cropId}`).send({ isActive: false }))).status).toBe(200);
   });

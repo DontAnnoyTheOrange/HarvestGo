@@ -93,6 +93,14 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
 export const resetPasswordSchema = z.object({ password: passwordSchema });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export const changeOwnPasswordSchema = z.object({
+  currentPassword: z.string().min(1, { error: 'Enter your current password.' }).max(200),
+  newPassword: passwordSchema,
+}).refine((value) => value.currentPassword !== value.newPassword, {
+  path: ['newPassword'],
+  error: 'Choose a password different from your current password.',
+});
+export type ChangeOwnPasswordInput = z.infer<typeof changeOwnPasswordSchema>;
 
 /** One row of the user list. */
 export const managedUserSchema = z.object({

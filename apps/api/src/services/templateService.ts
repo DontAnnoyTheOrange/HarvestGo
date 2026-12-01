@@ -37,6 +37,30 @@ export async function getActiveTemplate(actor: AuthContext): Promise<ReportTempl
   return data ? toTemplate(data) : null;
 }
 
+/** Lists immutable published versions so a General Manager can restore an earlier layout. */
+export async function getTemplateHistory(actor: AuthContext): Promise<ReportTemplateRecord[]> {
+  const { data, error } = await actor.db
+    .from('report_templates')
+    .select('id, name, version, is_active, config, created_at')
+    .order('created_at', { ascending: false })
+    .order('version', { ascending: false });
+  if (error) throwDbError(error, 'Report template history');
+  return z.array(z.unknown()).parse(data).map(toTemplate);
+}
+
+/** Re-publishes a selected immutable version as a new active version. */
+export async function restoreTemplateVersion(actor: AuthContext, id: string): Promise<ReportTemplateRecord> {
+  const { data, error } = await actor.db
+    .from('report_templates')
+    .select('id, name, version, is_active, config, created_at')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throwDbError(error, 'Report template');
+  if (!data) throw new HttpError(404, 'NOT_FOUND', 'Report template version not found.');
+  const historical = toTemplate(data);
+  return saveTemplateConfig(actor, historical.config);
+}
+
 /** Reads the General Manager's shared v2 draft without exposing it to other roles. */
 export async function getTemplateDraft(actor: AuthContext): Promise<{ document: ReportTemplateDocument; updatedAt: string } | null> {
   const { data, error } = await actor.db

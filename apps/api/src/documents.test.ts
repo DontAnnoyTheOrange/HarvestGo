@@ -4,13 +4,15 @@ import { ACCESS_COOKIE, CSRF_HEADER, CSRF_VALUE } from '@harvestgo/shared';
 
 const fake = vi.hoisted(() => ({
   resolveSession: vi.fn(),
-  listDocuments: vi.fn(), uploadDocument: vi.fn(), updateDocument: vi.fn(), createDocumentUrl: vi.fn(), deleteDocument: vi.fn(),
+  listDocuments: vi.fn(), uploadDocument: vi.fn(), updateDocument: vi.fn(), replaceDocumentPhoto: vi.fn(),
+  createDocumentUrl: vi.fn(), deleteDocument: vi.fn(),
 }));
 vi.mock('./services/authService.js', () => ({
   signIn: vi.fn(), resolveSession: fake.resolveSession, resolveAfterLogin: fake.resolveSession, refreshSession: vi.fn(),
 }));
 vi.mock('./services/documentService.js', () => ({
   listDocuments: fake.listDocuments, uploadDocument: fake.uploadDocument, updateDocument: fake.updateDocument,
+  replaceDocumentPhoto: fake.replaceDocumentPhoto,
   createDocumentUrl: fake.createDocumentUrl, deleteDocument: fake.deleteDocument,
 }));
 
@@ -55,6 +57,23 @@ describe('Administrative Staff', () => {
 
     fake.updateDocument.mockResolvedValue({ id: recId });
     expect((await as(app().put(`/api/v1/documents/${recId}`).send({ caption: 'New caption', documentDate: '2026-06-10', activityId: actId }))).status).toBe(200);
+  });
+
+  it('can replace a photo file without sending editable metadata', async () => {
+    fake.replaceDocumentPhoto.mockResolvedValue({ id: recId });
+    const res = await as(app().put(`/api/v1/documents/${recId}/file`))
+      .attach('file', Buffer.from('fake photo bytes'), { filename: 'replacement.jpg', contentType: 'image/jpeg' });
+    expect(res.status).toBe(200);
+    expect(fake.replaceDocumentPhoto.mock.calls[0]?.[0]).toBe(staff);
+    expect(fake.replaceDocumentPhoto.mock.calls[0]?.[1]).toBe(recId);
+    expect(fake.replaceDocumentPhoto.mock.calls[0]?.[2].originalname).toBe('replacement.jpg');
+  });
+
+  it('requires a file for photo replacement', async () => {
+    const res = await as(app().put(`/api/v1/documents/${recId}/file`));
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('NO_FILE');
+    expect(fake.replaceDocumentPhoto).not.toHaveBeenCalled();
   });
 
   it('cannot DELETE (403) and the delete code never runs', async () => {

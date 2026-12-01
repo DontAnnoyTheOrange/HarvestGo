@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { unitSchema } from '@harvestgo/shared';
 import type {
   CreateExpenseInput, ExpenseList, ExpenseRecord, ListExpensesQuery, UpdateExpenseInput,
 } from '@harvestgo/shared';
@@ -8,13 +9,15 @@ import { throwDbError } from '../utils/dbErrors.js';
 import { describeEmbeds, embedded, withCropAndPerson } from '../utils/embeds.js';
 import { HttpError } from '../utils/errors.js';
 
-const SELECT = withCropAndPerson('id, crop_id, expense_date, description, amount');
+const SELECT = withCropAndPerson('id, crop_id, expense_date, description, amount, quantity, unit');
 const row = embedded.extend({
   id: z.string(),
   crop_id: z.string(),
   expense_date: z.string(),
   description: z.string(),
   amount: z.coerce.number(),
+  quantity: z.coerce.number().nullable(),
+  unit: unitSchema.nullable(),
 });
 
 function toRecord(raw: unknown): ExpenseRecord {
@@ -25,6 +28,8 @@ function toRecord(raw: unknown): ExpenseRecord {
     expenseDate: r.expense_date,
     description: r.description,
     amount: r.amount,
+    quantity: r.quantity,
+    unit: r.unit,
     ...describeEmbeds(r),
   };
 }
@@ -57,16 +62,18 @@ export async function createExpense(actor: AuthContext, input: CreateExpenseInpu
   await assertCropUsable(actor, input.cropId);
 
   if (!input.confirmDuplicate) {
-    const dup = await actor.db
+    let dup = actor.db
       .from('expenses')
       .select('id')
       .eq('crop_id', input.cropId)
       .eq('expense_date', input.expenseDate)
       .eq('amount', input.amount)
-      .eq('description', input.description)
-      .limit(1);
-    if (dup.error) throwDbError(dup.error, 'Expenses');
-    if ((dup.data ?? []).length > 0) {
+      .eq('description', input.description);
+    dup = input.quantity === null ? dup.is('quantity', null) : dup.eq('quantity', input.quantity);
+    dup = input.unit === null ? dup.is('unit', null) : dup.eq('unit', input.unit);
+    const result = await dup.limit(1);
+    if (result.error) throwDbError(result.error, 'Expenses');
+    if ((result.data ?? []).length > 0) {
       throw new HttpError(409, 'DUPLICATE_SUSPECTED', 'An expense with the same crop, date, description and amount is already recorded.');
     }
   }
@@ -78,6 +85,8 @@ export async function createExpense(actor: AuthContext, input: CreateExpenseInpu
       expense_date: input.expenseDate,
       description: input.description,
       amount: input.amount,
+      quantity: input.quantity,
+      unit: input.unit,
       created_by: actor.userId, // always the real logged-in person
     })
     .select(SELECT)
@@ -97,7 +106,14 @@ export async function updateExpense(actor: AuthContext, id: string, input: Updat
 
   const { data, error } = await actor.db
     .from('expenses')
-    .update({ crop_id: input.cropId, expense_date: input.expenseDate, description: input.description, amount: input.amount })
+    .update({
+      crop_id: input.cropId,
+      expense_date: input.expenseDate,
+      description: input.description,
+      amount: input.amount,
+      quantity: input.quantity,
+      unit: input.unit,
+    })
     .eq('id', id)
     .select(SELECT)
     .maybeSingle();

@@ -7,6 +7,14 @@ import { primaryButton, secondaryButton } from './Dialog';
 import { CropFormDialog } from './CropFormDialog';
 
 type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; crop: Crop };
+const CATEGORY_ICONS: Record<string, string> = {
+  rice: '🌾',
+  vegetables: '🥬',
+  fruits: '🍎',
+  poultry: '🐓',
+  livestock: '🐄',
+  others: '🌱',
+};
 
 export function CropsManager() {
   const crops = useCrops(true);
@@ -28,7 +36,7 @@ export function CropsManager() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-leaf-700">Crops</h1>
+          <h1 className="text-3xl font-bold text-leaf-700">Crop Management</h1>
           <p className="text-leaf-900/70">The list of crops and products that harvests, expenses and sales are recorded against.</p>
         </div>
         <button onClick={() => setOpen({ kind: 'create' })} disabled={!ready} className={primaryButton}>Add crop</button>
@@ -56,6 +64,7 @@ export function CropsManager() {
                 <tr>
                   <th scope="col" className="p-3">Category</th>
                   <th scope="col" className="p-3">Crop</th>
+                  <th scope="col" className="p-3">Available stock</th>
                   <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
                 </tr>
@@ -63,8 +72,12 @@ export function CropsManager() {
               <tbody>
                 {crops.state.items.map((c) => (
                   <tr key={c.id} className="border-t border-leaf-100">
-                    <td className="p-3">{c.categoryName}</td>
+                    <td className="p-3">
+                      <span aria-hidden="true" className="mr-2">{CATEGORY_ICONS[c.categoryName.toLocaleLowerCase()] ?? '🌱'}</span>
+                      {c.categoryName}
+                    </td>
                     <td className="p-3 font-medium">{c.name}</td>
+                    <td className="p-3">{c.inventoryQuantity === null ? 'Not tracked' : `${c.inventoryQuantity} ${c.inventoryUnit}`}</td>
                     <td className="p-3"><span className={c.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>{c.isActive ? 'In use' : 'Switched off'}</span></td>
                     <td className="p-3 text-right">
                       <button onClick={() => setOpen({ kind: 'edit', crop: c })} className={secondaryButton} aria-label={`Edit ${c.name}`}>Edit</button>

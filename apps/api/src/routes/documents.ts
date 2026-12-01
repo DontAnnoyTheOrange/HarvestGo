@@ -7,7 +7,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
 import {
-  createDocumentUrl, deleteDocument, listDocuments, updateDocument, uploadDocument,
+  createDocumentUrl, deleteDocument, listDocuments, replaceDocumentPhoto, updateDocument, uploadDocument,
 } from '../services/documentService.js';
 import { HttpError } from '../utils/errors.js';
 import { sendError } from '../utils/http.js';
@@ -52,6 +52,16 @@ export function createDocumentsRouter() {
     if (!req.file) throw new HttpError(400, 'NO_FILE', 'Choose a file to upload.');
     const record = await uploadDocument(req.auth!, { buffer: req.file.buffer, originalname: req.file.originalname }, req.body);
     res.status(201).json({ record });
+  });
+
+  router.put('/:id/file', uploadLimiter, receiveFile, async (req, res) => {
+    if (!req.file) throw new HttpError(400, 'NO_FILE', 'Choose a photo to upload.');
+    const record = await replaceDocumentPhoto(
+      req.auth!,
+      parseUuid(req.params.id, 'Document'),
+      { buffer: req.file.buffer, originalname: req.file.originalname },
+    );
+    res.json({ record });
   });
 
   router.get('/:id/url', async (req, res) => {
