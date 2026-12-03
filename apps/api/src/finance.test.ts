@@ -7,6 +7,8 @@ const fake = vi.hoisted(() => ({
   listExpenses: vi.fn(), createExpense: vi.fn(), updateExpense: vi.fn(), deleteExpense: vi.fn(),
   listSales: vi.fn(), createSale: vi.fn(), updateSale: vi.fn(), deleteSale: vi.fn(),
   dashboardSummary: vi.fn(),
+  dashboardAnalytics: vi.fn(),
+  dashboardLatestRecords: vi.fn(),
 }));
 vi.mock('./services/authService.js', () => ({
   signIn: vi.fn(), resolveSession: fake.resolveSession, resolveAfterLogin: fake.resolveSession, refreshSession: vi.fn(),
@@ -17,7 +19,11 @@ vi.mock('./services/expenseService.js', () => ({
 vi.mock('./services/saleService.js', () => ({
   listSales: fake.listSales, createSale: fake.createSale, updateSale: fake.updateSale, deleteSale: fake.deleteSale,
 }));
-vi.mock('./services/dashboardService.js', () => ({ dashboardSummary: fake.dashboardSummary }));
+vi.mock('./services/dashboardService.js', () => ({
+  dashboardSummary: fake.dashboardSummary,
+  dashboardAnalytics: fake.dashboardAnalytics,
+  dashboardLatestRecords: fake.dashboardLatestRecords,
+}));
 
 import { createApp } from './app.js';
 import { HttpError } from './utils/errors.js';
@@ -29,14 +35,14 @@ const app = () => request(createApp());
 const as = (r: request.Test) => r.set('Cookie', `${ACCESS_COOKIE}=acc`).set(CSRF_HEADER, CSRF_VALUE);
 const cropId = '3f2a4d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
 const recId = '9b1c2d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
-const expense = { cropId, expenseDate: '2026-06-10', description: 'Substrate', amount: 198.25 };
-const sale = { cropId, saleDate: '2026-06-10', saleType: 'value_added', productName: 'Mushroom Chips', quantity: 2, unit: 'kg', amount: 3052.5 };
+const expense = { cropId, expenseDate: '2026-06-10', description: 'Substrate', amount: 198.25, quantity: null, unit: null };
+const sale = { cropId, harvestId: null, saleDate: '2026-06-10', saleType: 'value_added', productName: 'Mushroom Chips', quantity: 2, unit: 'kg', amount: 3052.5 };
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('logged-out visitors', () => {
   it('are refused everywhere', async () => {
-    for (const path of ['/api/v1/expenses', '/api/v1/sales', '/api/v1/dashboard/summary']) {
+    for (const path of ['/api/v1/expenses', '/api/v1/sales', '/api/v1/dashboard/summary', '/api/v1/dashboard/analytics']) {
       expect((await app().get(path)).status).toBe(401);
     }
   });
@@ -134,5 +140,22 @@ describe('dashboard', () => {
     fake.resolveSession.mockResolvedValue(staff);
     expect((await as(app().get('/api/v1/dashboard/summary?quarter=5'))).status).toBe(400);
     expect((await as(app().get('/api/v1/dashboard/summary?year=1990'))).status).toBe(400);
+  });
+
+  it('serves analytics to both roles using the selected period', async () => {
+    fake.dashboardAnalytics.mockResolvedValue({ period: { year: 2026, quarter: 2 } });
+    for (const who of [staff, gm]) {
+      fake.resolveSession.mockResolvedValue(who);
+      expect((await as(app().get('/api/v1/dashboard/analytics?year=2026&quarter=2'))).status).toBe(200);
+    }
+    expect(fake.dashboardAnalytics).toHaveBeenLastCalledWith(gm, { year: 2026, quarter: 2 });
+  });
+
+  it('serves authenticated latest records', async () => {
+    fake.dashboardLatestRecords.mockResolvedValue({ records: [], errors: { harvests: null, sales: null, expenses: null } });
+    fake.resolveSession.mockResolvedValue(staff);
+    const res = await as(app().get('/api/v1/dashboard/latest-records'));
+    expect(res.status).toBe(200);
+    expect(fake.dashboardLatestRecords).toHaveBeenCalledWith(staff);
   });
 });

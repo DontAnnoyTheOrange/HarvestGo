@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { roleSchema } from '@harvestgo/shared';
+import { roleSchema, type ChangeOwnPasswordInput } from '@harvestgo/shared';
 import { createAnonClient, createUserClient } from '../supabase.js';
-import { ServiceUnavailableError } from '../utils/errors.js';
+import { HttpError, ServiceUnavailableError } from '../utils/errors.js';
 import type { AuthContext } from '../types.js';
 import type { TokenPair } from '../utils/cookies.js';
 
@@ -26,6 +26,24 @@ export async function signIn(email: string, password: string) {
   }
   if (!data.session || !data.user) return null;
   return { session: data.session as TokenPair & { access_token: string }, user: data.user };
+}
+
+/** Re-authenticates the caller before updating their own password. */
+export async function changeOwnPassword(actor: AuthContext, input: ChangeOwnPasswordInput): Promise<TokenPair> {
+  const signedIn = await signIn(actor.email, input.currentPassword);
+  if (!signedIn || signedIn.user.id !== actor.userId) {
+    throw new HttpError(401, 'CURRENT_PASSWORD_INCORRECT', 'Your current password is incorrect.');
+  }
+
+  const { error } = await createUserClient(signedIn.session.access_token).auth.updateUser({ password: input.newPassword });
+  if (!error) return signedIn.session;
+  if (error.code === 'weak_password') {
+    throw new HttpError(400, 'WEAK_PASSWORD', 'That password is too easy to guess.', {
+      newPassword: ['Choose a stronger password.'],
+    });
+  }
+  console.error('[auth] password update failed:', error.status, error.code);
+  throw new ServiceUnavailableError(`password update failed: ${error.status} ${error.message}`);
 }
 
 /** Looks up the person's own profile AS themselves. Disabled accounts see nothing (database rule). */

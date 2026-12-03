@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
-import { createCropSchema, updateCropSchema, type Crop, type CropCategory } from '@harvestgo/shared';
+import { createCropSchema, UNITS, UNIT_LABELS, updateCropSchema, type Crop, type CropCategory } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
 
@@ -18,19 +18,37 @@ export function CropFormDialog({
   const [categoryId, setCategoryId] = useState<number>(crop?.categoryId ?? categories[0]?.id ?? 0);
   const [name, setName] = useState(crop?.name ?? '');
   const [isActive, setIsActive] = useState(crop?.isActive ?? true);
-  const [errors, setErrors] = useState<{ name?: string; categoryId?: string }>({});
+  const [inventoryQuantity, setInventoryQuantity] = useState(crop?.inventoryQuantity?.toString() ?? '');
+  const [inventoryUnit, setInventoryUnit] = useState<(typeof UNITS)[number]>(crop?.inventoryUnit ?? 'kg');
+  const [errors, setErrors] = useState<{ name?: string; categoryId?: string; inventoryQuantity?: string; inventoryUnit?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    const availableQuantity = inventoryQuantity === '' ? null : Number(inventoryQuantity);
     const check = editing
-      ? updateCropSchema.safeParse({ name, isActive })
-      : createCropSchema.safeParse({ categoryId, name });
+      ? updateCropSchema.safeParse({
+        name,
+        isActive,
+        inventoryQuantity: availableQuantity,
+        inventoryUnit: availableQuantity === null ? null : inventoryUnit,
+      })
+      : createCropSchema.safeParse({
+        categoryId,
+        name,
+        inventoryQuantity: availableQuantity,
+        inventoryUnit: availableQuantity === null ? null : inventoryUnit,
+      });
     if (!check.success) {
       const f = z.flattenError(check.error).fieldErrors as Record<string, string[] | undefined>;
-      setErrors({ name: f.name?.[0], categoryId: f.categoryId?.[0] });
+      setErrors({
+        name: f.name?.[0],
+        categoryId: f.categoryId?.[0],
+        inventoryQuantity: f.inventoryQuantity?.[0],
+        inventoryUnit: f.inventoryUnit?.[0],
+      });
       return;
     }
     setErrors({});
@@ -65,6 +83,38 @@ export function CropFormDialog({
           <label htmlFor="cropName" className="block text-sm font-semibold">Crop name *</label>
           <input id="cropName" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} autoComplete="off" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'cropName-error' : undefined} />
           {errors.name && <p id="cropName-error" className="mt-1 text-sm text-red-700">{errors.name}</p>}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+          <label htmlFor="crop-stock" className="block text-sm font-semibold">
+            Available stock (optional)
+            <input
+              id="crop-stock"
+              type="number"
+              min="0"
+              max="999999.999"
+              step="0.001"
+              value={inventoryQuantity}
+              onChange={(event) => setInventoryQuantity(event.target.value)}
+              className={inputClass}
+              placeholder="Not tracked"
+            />
+            {errors.inventoryQuantity && <span className="mt-1 block text-sm font-normal text-red-700">{errors.inventoryQuantity}</span>}
+          </label>
+          <label htmlFor="crop-stock-unit" className="block text-sm font-semibold">
+            Unit
+            <select
+              id="crop-stock-unit"
+              value={inventoryUnit}
+              onChange={(event) => setInventoryUnit(event.target.value as typeof inventoryUnit)}
+              disabled={inventoryQuantity === ''}
+              className={`${inputClass} disabled:bg-slate-100`}
+            >
+              {UNITS.map((unit) => <option key={unit} value={unit}>{UNIT_LABELS[unit]}</option>)}
+            </select>
+            {errors.inventoryUnit && <span className="mt-1 block text-sm font-normal text-red-700">{errors.inventoryUnit}</span>}
+          </label>
+          <p className="text-xs text-leaf-900/60 sm:col-span-2">Only enter a verified stock count. Leaving this blank means stock is not tracked; zero means none is available.</p>
         </div>
 
         {editing && (

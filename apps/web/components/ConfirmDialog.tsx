@@ -5,13 +5,14 @@ import { Dialog, primaryButton, secondaryButton } from './Dialog';
 
 /** "Are you sure?" box for actions that cannot be undone. */
 export function ConfirmDialog({
-  title, message, confirmLabel, onConfirm, onClose,
+  title, message, confirmLabel, onConfirm, onClose, destructive = true,
 }: {
   title: string;
   message: string;
   confirmLabel: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
+  destructive?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,12 @@ export function ConfirmDialog({
       <p className="text-leaf-900/90">{message}</p>
       <div className="mt-6 flex justify-end gap-3">
         <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-        <button type="button" onClick={() => void confirm()} disabled={busy} className={`${primaryButton} !bg-red-700 hover:!bg-red-900`}>
+        <button
+          type="button"
+          onClick={() => void confirm()}
+          disabled={busy}
+          className={destructive ? `${primaryButton} !bg-red-700 hover:!bg-red-900` : primaryButton}
+        >
           {busy ? 'Working...' : confirmLabel}
         </button>
       </div>

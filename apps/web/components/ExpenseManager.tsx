@@ -134,7 +134,10 @@ export function ExpenseManager() {
                     <tr key={r.id} className="border-t border-leaf-100 align-top">
                       <td className="whitespace-nowrap p-3">{showDate(r.expenseDate)}</td>
                       <td className="p-3"><span className="font-medium">{r.cropName}</span><span className="block text-xs text-leaf-900/60">{r.categoryName}</span></td>
-                      <td className="p-3">{r.description}</td>
+                      <td className="p-3">
+                        {r.description}
+                        {r.quantity !== null && r.unit !== null && <span className="block text-xs text-leaf-900/60">{r.quantity} {r.unit}</span>}
+                      </td>
                       <td className="whitespace-nowrap p-3 text-right font-medium">{peso.format(r.amount)}</td>
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3">

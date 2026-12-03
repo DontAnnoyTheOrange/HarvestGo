@@ -2,11 +2,14 @@
 
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
-import { createExpenseSchema, todayInManila, updateExpenseSchema, type Crop, type ExpenseRecord } from '@harvestgo/shared';
+import {
+  UNITS, UNIT_LABELS, createExpenseSchema, todayInManila, updateExpenseSchema,
+  type Crop, type ExpenseRecord, type Unit,
+} from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
 
-type Field = 'cropId' | 'expenseDate' | 'description' | 'amount';
+type Field = 'cropId' | 'expenseDate' | 'description' | 'amount' | 'quantity' | 'unit';
 
 export function ExpenseFormDialog({ record, crops, onSaved, onClose }: {
   record?: ExpenseRecord; crops: Crop[]; onSaved: (message: string) => void; onClose: () => void;
@@ -16,6 +19,8 @@ export function ExpenseFormDialog({ record, crops, onSaved, onClose }: {
   const [expenseDate, setExpenseDate] = useState(record?.expenseDate ?? todayInManila());
   const [description, setDescription] = useState(record?.description ?? '');
   const [amount, setAmount] = useState(record ? String(record.amount) : '');
+  const [quantity, setQuantity] = useState(record?.quantity != null ? String(record.quantity) : '');
+  const [unit, setUnit] = useState<Unit | ''>(record?.unit ?? '');
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
@@ -26,13 +31,21 @@ export function ExpenseFormDialog({ record, crops, onSaved, onClose }: {
 
   async function save(confirmDuplicate: boolean) {
     setFormError(null);
-    const payload = { cropId, expenseDate, description, amount: amount.trim() === '' ? Number.NaN : Number(amount) };
+    const payload = {
+      cropId, expenseDate, description,
+      amount: amount.trim() === '' ? Number.NaN : Number(amount),
+      quantity: quantity.trim() === '' ? null : Number(quantity),
+      unit: unit || null,
+    };
     const check = editing
       ? updateExpenseSchema.safeParse(payload)
       : createExpenseSchema.safeParse(confirmDuplicate ? { ...payload, confirmDuplicate: true } : payload);
     if (!check.success) {
       const f = z.flattenError(check.error).fieldErrors as Record<string, string[] | undefined>;
-      setErrors({ cropId: f.cropId?.[0], expenseDate: f.expenseDate?.[0], description: f.description?.[0], amount: f.amount?.[0] });
+      setErrors({
+        cropId: f.cropId?.[0], expenseDate: f.expenseDate?.[0], description: f.description?.[0],
+        amount: f.amount?.[0], quantity: f.quantity?.[0], unit: f.unit?.[0],
+      });
       return;
     }
     setErrors({});
@@ -45,7 +58,10 @@ export function ExpenseFormDialog({ record, crops, onSaved, onClose }: {
       if (err instanceof ApiRequestError && err.code === 'DUPLICATE_SUSPECTED') setDuplicate(true);
       else if (err instanceof ApiRequestError) {
         const d = err.details ?? {};
-        setErrors({ cropId: d.cropId?.[0], expenseDate: d.expenseDate?.[0], description: d.description?.[0], amount: d.amount?.[0] });
+        setErrors({
+          cropId: d.cropId?.[0], expenseDate: d.expenseDate?.[0], description: d.description?.[0],
+          amount: d.amount?.[0], quantity: d.quantity?.[0], unit: d.unit?.[0],
+        });
         setFormError(err.message);
       } else setFormError('Something went wrong. Please try again.');
       setBusy(false);
@@ -92,6 +108,18 @@ export function ExpenseFormDialog({ record, crops, onSaved, onClose }: {
           <label htmlFor="description" className="block text-sm font-semibold">What was it for? *</label>
           <input id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Mushroom substrate" className={inputClass} autoComplete="off" {...a11y('description')} />
           {err('description')}
+        </div>
+        <div>
+          <label htmlFor="expense-quantity" className="block text-sm font-semibold">Quantity (optional)</label>
+          <div className="flex gap-3">
+            <input id="expense-quantity" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 5" className={`${inputClass} flex-1`} {...a11y('quantity')} />
+            <select aria-label="Quantity unit" value={unit} onChange={(e) => setUnit(e.target.value as Unit | '')} className={`${inputClass} w-28`} {...a11y('unit')}>
+              <option value="">Unit</option>
+              {UNITS.map((item) => <option key={item} value={item}>{UNIT_LABELS[item]}</option>)}
+            </select>
+          </div>
+          {err('quantity')}
+          {err('unit')}
         </div>
         <div>
           <label htmlFor="amount" className="block text-sm font-semibold">Amount (PHP) *</label>

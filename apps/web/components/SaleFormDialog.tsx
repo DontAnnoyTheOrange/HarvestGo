@@ -4,18 +4,20 @@ import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import {
   SALE_TYPES, SALE_TYPE_LABELS, UNITS, UNIT_LABELS, createSaleSchema, todayInManila, updateSaleSchema,
-  type Crop, type SaleRecord, type SaleType, type Unit,
+  harvestListSchema, type Crop, type SaleRecord, type SaleType, type Unit,
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
+import { useApi } from '@/lib/useApi';
 import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
 
-type Field = 'cropId' | 'saleDate' | 'saleType' | 'productName' | 'quantity' | 'unit' | 'amount';
+type Field = 'cropId' | 'harvestId' | 'saleDate' | 'saleType' | 'productName' | 'quantity' | 'unit' | 'amount';
 
 export function SaleFormDialog({ record, crops, onSaved, onClose }: {
   record?: SaleRecord; crops: Crop[]; onSaved: (message: string) => void; onClose: () => void;
 }) {
   const editing = !!record;
   const [cropId, setCropId] = useState(record?.cropId ?? '');
+  const [harvestId, setHarvestId] = useState(record?.harvestId ?? '');
   const [saleDate, setSaleDate] = useState(record?.saleDate ?? todayInManila());
   const [saleType, setSaleType] = useState<SaleType>(record?.saleType ?? 'raw');
   const [productName, setProductName] = useState(record?.productName ?? '');
@@ -26,14 +28,16 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const harvests = useApi(cropId ? `/harvests?pageSize=100&cropId=${encodeURIComponent(cropId)}` : null, harvestListSchema);
 
   const usable = crops.filter((c) => c.isActive || c.id === record?.cropId);
   const groups = [...new Set(usable.map((c) => c.categoryName))];
+  const harvestRecords = harvests.state.status === 'ready' ? harvests.state.data.records : [];
 
   async function save(confirmDuplicate: boolean) {
     setFormError(null);
     const payload = {
-      cropId, saleDate, saleType,
+      cropId, harvestId: harvestId || null, saleDate, saleType,
       productName,
       quantity: quantity.trim() === '' ? null : Number(quantity),
       unit: unit === '' ? null : unit,
@@ -46,6 +50,23 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
       const f = z.flattenError(check.error).fieldErrors as Record<string, string[] | undefined>;
       setErrors(Object.fromEntries((Object.keys(f) as Field[]).map((k) => [k, f[k]?.[0]])));
       return;
+    }
+    if (harvestId) {
+      const selectedHarvest = harvests.state.status === 'ready'
+        ? harvests.state.data.records.find((item) => item.id === harvestId)
+        : undefined;
+      if (!selectedHarvest && record?.harvestId !== harvestId) {
+        setErrors({ harvestId: 'The selected harvest is unavailable. Refresh the list and try again.' });
+        return;
+      }
+      if (selectedHarvest) {
+        const available = selectedHarvest.quantity - selectedHarvest.linkedSalesQuantity
+          + (record?.harvestId === harvestId ? record.quantity ?? 0 : 0);
+        if (Number(quantity) > available) {
+          setErrors({ quantity: `Only ${available} ${selectedHarvest.unit} remains available for linked sales.` });
+          return;
+        }
+      }
     }
     setErrors({});
     setBusy(true);
@@ -84,7 +105,7 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
 
         <div>
           <label htmlFor="cropId" className="block text-sm font-semibold">Crop *</label>
-          <select id="cropId" value={cropId} onChange={(e) => setCropId(e.target.value)} className={inputClass} {...a11y('cropId')}>
+          <select id="cropId" value={cropId} onChange={(e) => { setCropId(e.target.value); setHarvestId(''); }} className={inputClass} {...a11y('cropId')}>
             <option value="">Choose a crop...</option>
             {groups.map((g) => (
               <optgroup key={g} label={g}>
@@ -107,7 +128,7 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
           <div className="mt-1 flex flex-wrap gap-4">
             {SALE_TYPES.map((t) => (
               <label key={t} className="flex items-center gap-2 text-sm">
-                <input type="radio" name="saleType" value={t} checked={saleType === t} onChange={() => setSaleType(t)} /> {SALE_TYPE_LABELS[t]}
+                <input type="radio" name="saleType" value={t} checked={saleType === t} onChange={() => { setSaleType(t); if (t !== 'raw') setHarvestId(''); }} /> {SALE_TYPE_LABELS[t]}
               </label>
             ))}
           </div>
@@ -121,6 +142,40 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
           <input id="productName" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder={saleType === 'value_added' ? 'e.g. Mushroom Chips' : 'e.g. Fresh mushrooms'} className={inputClass} autoComplete="off" {...a11y('productName')} />
           {err('productName')}
         </div>
+
+        {saleType === 'raw' && (
+          <div>
+            <label htmlFor="harvestId" className="block text-sm font-semibold">Link to harvest (optional)</label>
+            <select
+              id="harvestId"
+              value={harvestId}
+              onChange={(event) => {
+                const nextId = event.target.value;
+                setHarvestId(nextId);
+                const selected = harvests.state.status === 'ready'
+                  ? harvests.state.data.records.find((item) => item.id === nextId)
+                  : undefined;
+                if (selected) setUnit(selected.unit);
+              }}
+              className={inputClass}
+              {...a11y('harvestId')}
+            >
+              <option value="">Not linked to a harvest</option>
+              {harvestRecords
+                .filter((item) => item.cropId === cropId && item.quantity > item.linkedSalesQuantity)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.harvestDate} — {(item.quantity - item.linkedSalesQuantity).toLocaleString()} {item.unit} available
+                  </option>
+                ))}
+              {record?.harvestId && !harvestRecords.some((item) => item.id === record.harvestId) && (
+                <option value={record.harvestId}>Current linked harvest</option>
+              )}
+            </select>
+            {harvests.state.status === 'loading' && <p className="mt-1 text-xs text-slate-600">Loading available harvests...</p>}
+            {err('harvestId')}
+          </div>
+        )}
 
         <div>
           <label htmlFor="amount" className="block text-sm font-semibold">Amount received (PHP) *</label>
@@ -136,7 +191,7 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
           </div>
           <div className="w-28">
             <label htmlFor="unit" className="block text-sm font-semibold">Unit</label>
-            <select id="unit" value={unit} onChange={(e) => setUnit(e.target.value as Unit | '')} className={inputClass} {...a11y('unit')}>
+            <select id="unit" value={unit} onChange={(e) => { setUnit(e.target.value as Unit | ''); if (harvestId) setHarvestId(''); }} className={inputClass} {...a11y('unit')}>
               <option value="">None</option>
               {UNITS.map((u) => <option key={u} value={u}>{UNIT_LABELS[u]}</option>)}
             </select>

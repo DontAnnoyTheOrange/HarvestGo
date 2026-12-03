@@ -8,6 +8,7 @@ import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
 import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { HarvestFormDialog } from './HarvestFormDialog';
+import { RecordTabs } from './RecordTabs';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<HarvestSort, string> = {
@@ -96,6 +97,8 @@ export function HarvestManager() {
         <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Record harvest</button>
       </div>
 
+      <RecordTabs active="harvests" />
+
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
 
       <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -174,7 +177,10 @@ export function HarvestManager() {
                     <tr key={r.id} className="border-t border-leaf-100 align-top">
                       <td className="whitespace-nowrap p-3">{showDate(r.harvestDate)}</td>
                       <td className="p-3"><span className="font-medium">{r.cropName}</span><span className="block text-xs text-leaf-900/60">{r.categoryName}</span></td>
-                      <td className="whitespace-nowrap p-3 text-right font-medium">{number.format(r.quantity)} {r.unit}</td>
+                      <td className="whitespace-nowrap p-3 text-right font-medium">
+                        {number.format(r.quantity)} {r.unit}
+                        {r.linkedSalesQuantity > 0 && <span className="block text-xs font-normal text-leaf-900/60">{number.format(r.linkedSalesQuantity)} {r.unit} linked to sales</span>}
+                      </td>
                       <td className="max-w-xs p-3 text-leaf-900/80"><span className="line-clamp-2">{r.notes ?? ''}</span></td>
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3">

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PostgrestError } from '@supabase/supabase-js';
 import { saleTypeSchema, unitSchema } from '@harvestgo/shared';
 import type { CreateSaleInput, ListSalesQuery, SaleList, SaleRecord, UpdateSaleInput } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
@@ -7,10 +8,11 @@ import { throwDbError } from '../utils/dbErrors.js';
 import { describeEmbeds, embedded, withCropAndPerson } from '../utils/embeds.js';
 import { HttpError } from '../utils/errors.js';
 
-const SELECT = withCropAndPerson('id, crop_id, sale_date, sale_type, product_name, quantity, unit, amount');
+const SELECT = withCropAndPerson('id, crop_id, harvest_id, sale_date, sale_type, product_name, quantity, unit, amount');
 const row = embedded.extend({
   id: z.string(),
   crop_id: z.string(),
+  harvest_id: z.string().nullable().default(null),
   sale_date: z.string(),
   sale_type: saleTypeSchema,
   product_name: z.string().nullable(),
@@ -24,6 +26,7 @@ function toRecord(raw: unknown): SaleRecord {
   return {
     id: r.id,
     cropId: r.crop_id,
+    harvestId: r.harvest_id,
     saleDate: r.sale_date,
     saleType: r.sale_type,
     productName: r.product_name,
@@ -32,6 +35,27 @@ function toRecord(raw: unknown): SaleRecord {
     amount: r.amount,
     ...describeEmbeds(r),
   };
+}
+
+function throwSaleWriteError(error: PostgrestError): never {
+  if (error.code === '23514') {
+    if (error.message.includes('LINKED_HARVEST_QUANTITY_EXCEEDED')) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'The linked harvest does not have enough quantity remaining.', {
+        quantity: ['Reduce the quantity or choose another harvest.'],
+      });
+    }
+    if (error.message.includes('LINKED_HARVEST_MISMATCH')) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'The linked harvest must use the same crop and unit.', {
+        harvestId: ['Choose a matching harvest.'],
+      });
+    }
+    if (error.message.includes('LINKED_SALE_REQUIRES_RAW_QUANTITY')) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'A linked sale must be raw produce with a quantity and unit.', {
+        harvestId: ['Only link raw produce with a quantity and unit.'],
+      });
+    }
+  }
+  throwDbError(error, 'Sale');
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,6 +98,7 @@ export async function createSale(actor: AuthContext, input: CreateSaleInput): Pr
       .eq('sale_type', input.saleType)
       .eq('amount', input.amount);
     q = input.productName === null ? q.is('product_name', null) : q.eq('product_name', input.productName);
+    q = input.harvestId === null ? q.is('harvest_id', null) : q.eq('harvest_id', input.harvestId);
     const dup = await q.limit(1);
     if (dup.error) throwDbError(dup.error, 'Sales');
     if ((dup.data ?? []).length > 0) {
@@ -85,6 +110,7 @@ export async function createSale(actor: AuthContext, input: CreateSaleInput): Pr
     .from('sales_records')
     .insert({
       crop_id: input.cropId,
+      harvest_id: input.harvestId,
       sale_date: input.saleDate,
       sale_type: input.saleType,
       product_name: input.productName,
@@ -95,7 +121,7 @@ export async function createSale(actor: AuthContext, input: CreateSaleInput): Pr
     })
     .select(SELECT)
     .single();
-  if (error) throwDbError(error, 'Sale');
+  if (error) throwSaleWriteError(error);
   return toRecord(data);
 }
 
@@ -112,6 +138,7 @@ export async function updateSale(actor: AuthContext, id: string, input: UpdateSa
     .from('sales_records')
     .update({
       crop_id: input.cropId,
+      harvest_id: input.harvestId,
       sale_date: input.saleDate,
       sale_type: input.saleType,
       product_name: input.productName,
@@ -122,7 +149,7 @@ export async function updateSale(actor: AuthContext, id: string, input: UpdateSa
     .eq('id', id)
     .select(SELECT)
     .maybeSingle();
-  if (error) throwDbError(error, 'Sale');
+  if (error) throwSaleWriteError(error);
   if (!data) throw new HttpError(403, 'FORBIDDEN', 'You can only edit records you entered yourself.');
   return toRecord(data);
 }

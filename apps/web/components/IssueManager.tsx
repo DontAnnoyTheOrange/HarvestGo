@@ -63,7 +63,7 @@ export function IssueManager() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-leaf-700">Issues</h1>
+          <h1 className="text-3xl font-bold text-leaf-700">Farm Concerns</h1>
           <p className="text-leaf-900/70">Problems met, actions taken and recommendations (ATI report Section E).</p>
         </div>
         <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Record issue</button>

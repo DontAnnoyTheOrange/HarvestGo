@@ -13,6 +13,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { DocumentEditDialog } from './DocumentEditDialog';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
+import { DocumentReplaceDialog } from './DocumentReplaceDialog';
 import { DocumentViewDialog } from './DocumentViewDialog';
 import { Pagination } from './Pagination';
 
@@ -23,7 +24,8 @@ const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024)
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: DocumentList };
 type Open =
   | { kind: 'none' } | { kind: 'upload' }
-  | { kind: 'view'; record: DocumentRecord } | { kind: 'edit'; record: DocumentRecord } | { kind: 'delete'; record: DocumentRecord };
+  | { kind: 'view'; record: DocumentRecord } | { kind: 'edit'; record: DocumentRecord }
+  | { kind: 'replace'; record: DocumentRecord } | { kind: 'delete'; record: DocumentRecord };
 
 export function DocumentManager() {
   const me = useCurrentUser();
@@ -73,7 +75,7 @@ export function DocumentManager() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-leaf-700">Documents and photos</h1>
+          <h1 className="text-3xl font-bold text-leaf-700">Documentation</h1>
           <p className="text-leaf-900/70">Supporting files and photos for the report (ATI report Section G). Files are private.</p>
         </div>
         <button onClick={() => setOpen({ kind: 'upload' })} className={primaryButton}>Upload file</button>
@@ -159,6 +161,7 @@ export function DocumentManager() {
                         <div className="flex flex-wrap justify-end gap-2">
                           <button onClick={() => setOpen({ kind: 'view', record: r })} className={secondaryButton} aria-label={`View ${label}`}>View</button>
                           {canEdit && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit details of ${label}`}>Edit</button>}
+                          {canEdit && r.kind === 'photo' && <button onClick={() => setOpen({ kind: 'replace', record: r })} className={secondaryButton} aria-label={`Replace ${label}`}>Replace photo</button>}
                           {isManager && <button onClick={() => setOpen({ kind: 'delete', record: r })} className={`${secondaryButton} !border-red-700 !text-red-700 hover:!bg-red-50`} aria-label={`Delete ${label}`}>Delete</button>}
                         </div>
                       </td>
@@ -175,6 +178,7 @@ export function DocumentManager() {
       {open.kind === 'upload' && <DocumentUploadDialog onSaved={saved} onClose={close} />}
       {open.kind === 'view' && <DocumentViewDialog record={open.record} onClose={close} />}
       {open.kind === 'edit' && <DocumentEditDialog record={open.record} onSaved={saved} onClose={close} />}
+      {open.kind === 'replace' && <DocumentReplaceDialog record={open.record} onSaved={saved} onClose={close} />}
       {open.kind === 'delete' && (
         <ConfirmDialog
           title="Delete this file?"

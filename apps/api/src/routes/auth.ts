@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { ACCESS_COOKIE, loginSchema, type LoginInput, type SessionUser } from '@harvestgo/shared';
+import { ACCESS_COOKIE, changeOwnPasswordSchema, loginSchema, type LoginInput, type SessionUser } from '@harvestgo/shared';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validateBody } from '../middleware/validate.js';
-import { resolveAfterLogin, signIn } from '../services/authService.js';
+import { changeOwnPassword, resolveAfterLogin, signIn } from '../services/authService.js';
 import { revokeSession } from '../supabase.js';
 import { clearSessionCookies, setSessionCookies } from '../utils/cookies.js';
 import { sendError } from '../utils/http.js';
@@ -13,6 +13,15 @@ export function createAuthRouter() {
 
   // Slows down password guessing: 10 failed tries per 15 minutes per address.
   const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, res) =>
+      sendError(res, 429, 'TOO_MANY_ATTEMPTS', 'Too many tries. Please wait a few minutes.'),
+  });
+  const passwordLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
     skipSuccessfulRequests: true,
@@ -51,6 +60,12 @@ export function createAuthRouter() {
     const access = req.cookies?.[ACCESS_COOKIE] as string | undefined;
     if (access) await revokeSession(access);
     clearSessionCookies(res);
+    res.json({ ok: true });
+  });
+
+  router.put('/password', passwordLimiter, requireAuth, validateBody(changeOwnPasswordSchema), async (req, res) => {
+    const session = await changeOwnPassword(req.auth!, req.body);
+    setSessionCookies(res, session);
     res.json({ ok: true });
   });
 

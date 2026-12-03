@@ -13,6 +13,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { Pagination } from './Pagination';
 import { SaleFormDialog } from './SaleFormDialog';
+import { RecordTabs } from './RecordTabs';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<MoneySort, string> = { date_desc: 'Newest first', date_asc: 'Oldest first', amount_desc: 'Largest amount', amount_asc: 'Smallest amount' };
@@ -73,6 +74,8 @@ export function SaleManager() {
         </div>
         <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Record sale</button>
       </div>
+
+      <RecordTabs active="sales" />
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
 
@@ -150,7 +153,10 @@ export function SaleManager() {
                       <td className="whitespace-nowrap p-3">{showDate(r.saleDate)}</td>
                       <td className="p-3"><span className="font-medium">{r.cropName}</span><span className="block text-xs text-leaf-900/60">{r.categoryName}</span></td>
                       <td className="p-3">{SALE_TYPE_LABELS[r.saleType]}</td>
-                      <td className="p-3">{r.productName ?? ''}</td>
+                      <td className="p-3">
+                        {r.productName ?? ''}
+                        {r.harvestId && <span className="block text-xs text-leaf-900/60">Linked to harvest</span>}
+                      </td>
                       <td className="whitespace-nowrap p-3 text-right">{r.quantity !== null && r.unit ? `${amount3.format(r.quantity)} ${r.unit}` : ''}</td>
                       <td className="whitespace-nowrap p-3 text-right font-medium">{peso.format(r.amount)}</td>
                       <td className="p-3">{r.createdByName}</td>

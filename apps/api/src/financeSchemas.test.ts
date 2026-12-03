@@ -9,6 +9,10 @@ const sale = { cropId: crop, saleDate: '2026-06-10', saleType: 'raw', amount: 49
 
 describe('expense rules', () => {
   it('accepts a normal expense', () => expect(createExpenseSchema.safeParse(expense).success).toBe(true));
+  it('requires expense quantity and unit together', () => {
+    expect(createExpenseSchema.safeParse({ ...expense, quantity: 5 }).success).toBe(false);
+    expect(createExpenseSchema.safeParse({ ...expense, quantity: 5, unit: 'kg' }).success).toBe(true);
+  });
   it.each([
     ['zero', { amount: 0 }],
     ['negative', { amount: -5 }],
@@ -41,6 +45,14 @@ describe('sale rules', () => {
     expect(createSaleSchema.safeParse({ ...sale, quantity: 5 }).success).toBe(false);
     expect(createSaleSchema.safeParse({ ...sale, unit: 'kg' }).success).toBe(false);
     expect(createSaleSchema.safeParse({ ...sale, quantity: 5, unit: 'kg' }).success).toBe(true);
+  });
+
+  it('allows harvest links only for raw sales with a quantity and unit', () => {
+    const harvestId = 'c3b4e199-c140-48f0-81d0-cf9ff9d8bd10';
+    expect(createSaleSchema.safeParse({ ...sale, harvestId, quantity: 2, unit: 'kg' }).success).toBe(true);
+    expect(createSaleSchema.safeParse({
+      ...sale, harvestId, saleType: 'value_added', productName: 'Mushroom Chips', quantity: 2, unit: 'kg',
+    }).success).toBe(false);
   });
 
   it('rejects a negative amount, too many decimals, and unknown types', () => {
