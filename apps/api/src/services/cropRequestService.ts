@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import type {
-  CreateCropRequestInput, CropRequestList, CropRequestRecord, CropRequestStatus,
+  CreateCropRequestInput, CropRequestList, CropRequestRecord, CropRequestStatus, CropStockList, CropStockRecord,
 } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
-import { throwDbError } from '../utils/dbErrors.js';
-import { HttpError } from '../utils/errors.js';
+import { rpcResult, throwDbError } from '../utils/dbErrors.js';
+import { HttpError, ServiceUnavailableError } from '../utils/errors.js';
 import { oneOf } from '../utils/embeds.js';
 import { assertCropUsable } from '../utils/cropCheck.js';
 
@@ -30,6 +30,14 @@ const select =
   'id,crop_id,quantity,unit,reason,status,requested_by,reviewed_at,created_at,' +
   'crops(name),requester:profiles!crop_requests_requested_by_fkey(full_name),' +
   'reviewer:profiles!crop_requests_reviewed_by_fkey(full_name)';
+const cropStockRow = z.object({
+  crop_id: z.string(),
+  crop_name: z.string(),
+  category_name: z.string(),
+  is_active: z.boolean(),
+  stock_type: z.enum(['weight', 'pieces']),
+  available_quantity: z.coerce.number(),
+});
 
 function toRecord(raw: unknown): CropRequestRecord {
   const r = requestRow.parse(raw);
@@ -55,8 +63,47 @@ export async function listCropRequests(actor: AuthContext): Promise<CropRequestL
   return { records: (data ?? []).map(toRecord) };
 }
 
+export async function listCropStock(actor: AuthContext): Promise<CropStockList> {
+  const { data, error } = await actor.db.from('crop_stock')
+    .select('crop_id,crop_name,category_name,is_active,stock_type,available_quantity')
+    .order('crop_name');
+  if (error) throwDbError(error, 'Crop stock');
+  const stocks = new Map<string, CropStockRecord & { isActive: boolean }>();
+  for (const raw of data ?? []) {
+    const row = cropStockRow.parse(raw);
+    const record = stocks.get(row.crop_id) ?? {
+      cropId: row.crop_id,
+      cropName: row.crop_name,
+      categoryName: row.category_name,
+      isActive: row.is_active,
+      availableGrams: 0,
+      availablePieces: 0,
+    };
+    if (row.stock_type === 'weight') record.availableGrams = row.available_quantity;
+    else record.availablePieces = row.available_quantity;
+    stocks.set(row.crop_id, record);
+  }
+  return { records: [...stocks.values()] };
+}
+
 export async function createCropRequest(actor: AuthContext, input: CreateCropRequestInput): Promise<CropRequestRecord> {
   await assertCropUsable(actor, input.cropId);
+  const stock = (await listCropStock(actor)).records.find((record) => record.cropId === input.cropId);
+  if (!stock) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Please correct the highlighted fields.', {
+      cropId: ['Choose a crop with available stock.'],
+    });
+  }
+  const available = input.unit === 'pcs'
+    ? stock.availablePieces
+    : stock.availableGrams / (input.unit === 'kg' ? 1000 : 1);
+  if (input.quantity > available) {
+    const amount = Math.max(0, available).toLocaleString('en-PH', { maximumFractionDigits: 3 });
+    const message = `Only ${amount} ${input.unit} of ${stock.cropName} is available.`;
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Please correct the highlighted fields.', {
+      quantity: [message],
+    });
+  }
   const { data, error } = await actor.db.from('crop_requests').insert({
     crop_id: input.cropId,
     quantity: input.quantity,
@@ -73,34 +120,13 @@ export async function reviewCropRequest(
   id: string,
   status: Exclude<CropRequestStatus, 'pending'>,
 ): Promise<CropRequestRecord> {
-  const { data: reviewedId, error: reviewError } = await actor.db.rpc('review_crop_request', {
+  const reviewedId = await rpcResult(actor.db.rpc('review_crop_request', {
     p_request_id: id,
     p_status: status,
-  });
-  if (reviewError) {
-    if (reviewError.code === '42501' || reviewError.message.includes('FORBIDDEN')) {
-      throw new HttpError(403, 'FORBIDDEN', 'Only the General Manager can review crop requests.');
-    }
-    if (reviewError.message.includes('REQUEST_NOT_FOUND')) throw new HttpError(404, 'NOT_FOUND', 'Crop request not found.');
-    if (reviewError.message.includes('ALREADY_REVIEWED')) {
-      throw new HttpError(409, 'ALREADY_REVIEWED', 'This crop request has already been reviewed.');
-    }
-    if (reviewError.message.includes('CROP_STOCK_NOT_TRACKED')) {
-      throw new HttpError(409, 'CROP_STOCK_NOT_TRACKED', 'Record a verified stock balance for this crop before approving requests.');
-    }
-    if (reviewError.message.includes('CROP_STOCK_UNIT_MISMATCH')) {
-      throw new HttpError(409, 'CROP_STOCK_UNIT_MISMATCH', 'The request unit does not match the tracked crop-stock unit.');
-    }
-    if (reviewError.message.includes('INSUFFICIENT_CROP_STOCK')) {
-      throw new HttpError(409, 'INSUFFICIENT_CROP_STOCK', 'There is not enough crop stock to approve this request.');
-    }
-    if (reviewError.message.includes('CROP_NOT_FOUND_OR_INACTIVE')) {
-      throw new HttpError(409, 'CROP_NOT_AVAILABLE', 'This crop is switched off and cannot be approved.');
-    }
-    throwDbError(reviewError, 'Crop request review');
-  }
-  const confirmedId = z.string().uuid().parse(reviewedId);
-  const { data, error } = await actor.db.from('crop_requests').select(select).eq('id', confirmedId).maybeSingle();
+  }), 'Crop request review');
+  const confirmedId = z.string().uuid().safeParse(reviewedId);
+  if (!confirmedId.success) throw new ServiceUnavailableError('Crop request review returned an invalid request id.');
+  const { data, error } = await actor.db.from('crop_requests').select(select).eq('id', confirmedId.data).maybeSingle();
   if (error) throwDbError(error, 'Crop request');
   if (!data) throw new HttpError(503, 'REVIEW_RESULT_MISSING', 'The request was reviewed but its updated record could not be loaded.');
   return toRecord(data);
