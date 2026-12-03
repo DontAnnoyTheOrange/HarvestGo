@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   QUARTERS, currentQuarterInManila, dashboardAnalyticsSchema, dashboardLatestRecordsSchema,
+  farmSupplyAlertListSchema, type FarmSupplyAlertList,
   dashboardSummarySchema, type DashboardAnalytics, type DashboardLatestRecords, type Quarter,
 } from '@harvestgo/shared';
 import { amount3, peso, QUARTER_LABELS, showDate } from '@/lib/format';
@@ -218,6 +219,43 @@ function LatestRecords({ data, retry }: { data: DashboardLatestRecords; retry: (
   );
 }
 
+function FarmSupplyAlertsCard({
+  state, retry,
+}: {
+  state: ApiState<FarmSupplyAlertList>;
+  retry: () => void;
+}) {
+  return (
+    <Card title="Farm supply alerts">
+      {state.status === 'loading' ? (
+        <p role="status" className="text-sm text-slate-500">Loading supply alerts...</p>
+      ) : state.status === 'error' ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm text-red-800">
+          <p>Could not load farm supply alerts. Check your connection and try again.</p>
+          <button onClick={retry} className="rounded-lg border border-red-700 bg-white px-3 py-1.5 font-semibold text-red-800 hover:bg-red-100">Retry</button>
+        </div>
+      ) : state.data.supplies.length === 0 ? (
+        <p className="text-sm text-slate-600">No supplies are at or below their configured low-stock threshold.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {state.data.supplies.map((supply) => (
+            <li key={supply.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span className="font-semibold text-slate-800">{supply.name}</span>
+              <span className="text-amber-800">
+                {amount3.format(supply.quantity)} {supply.unit ?? 'unit not set'}
+                <span className="ml-1 text-slate-500">(threshold {amount3.format(supply.lowStockThreshold)})</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link href="/farm-supplies" className={`${secondaryButton} mt-3 inline-flex px-3 py-1.5 text-sm`}>
+        View farm supplies
+      </Link>
+    </Card>
+  );
+}
+
 export function DashboardHome() {
   const user = useCurrentUser();
   const now = currentQuarterInManila();
@@ -228,16 +266,19 @@ export function DashboardHome() {
   const summary = useApi(`/dashboard/summary?year=${year}&quarter=${quarter}`, dashboardSummarySchema);
   const analytics = useApi(`/dashboard/analytics?year=${year}&quarter=${quarter}`, dashboardAnalyticsSchema);
   const latestRecords = useApi('/dashboard/latest-records', dashboardLatestRecordsSchema);
+  const supplyAlerts = useApi('/dashboard/supply-alerts', farmSupplyAlertListSchema);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
   const refreshingRef = useRef(false);
   const sawLoadingRef = useRef(false);
   const isAnyLoading = summary.state.status === 'loading'
     || analytics.state.status === 'loading'
-    || latestRecords.state.status === 'loading';
+    || latestRecords.state.status === 'loading'
+    || supplyAlerts.state.status === 'loading';
   const hasRequestError = summary.state.status === 'error'
     || analytics.state.status === 'error'
-    || latestRecords.state.status === 'error';
+    || latestRecords.state.status === 'error'
+    || supplyAlerts.state.status === 'error';
 
   useEffect(() => {
     if (!refreshingRef.current) return;
@@ -264,6 +305,7 @@ export function DashboardHome() {
     summary.reload();
     analytics.reload();
     latestRecords.reload();
+    supplyAlerts.reload();
   }
 
   return (
@@ -350,6 +392,8 @@ export function DashboardHome() {
           </div>
         )}
       </Status>
+
+      <FarmSupplyAlertsCard state={supplyAlerts.state} retry={supplyAlerts.reload} />
 
       <Status state={analytics.state} label="dashboard charts" retry={analytics.reload}>
         {(data) => (

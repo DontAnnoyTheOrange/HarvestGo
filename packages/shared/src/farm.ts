@@ -38,39 +38,60 @@ export const UNIT_LABELS: Record<Unit, string> = { kg: 'kg', g: 'g', pcs: 'pcs' 
 export const cropCategorySchema = z.object({ id: z.number(), name: z.string() });
 export type CropCategory = z.infer<typeof cropCategorySchema>;
 
+export function normalizeCropName(name: string): string {
+  const normalized = name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
+  return normalized === 'mushrooms' ? 'mushroom' : normalized;
+}
+
+const cropCategoryEntries: Record<string, readonly string[]> = {
+  Fruits: [
+    'Pineapple', 'Papaya', 'Banana', 'Guyabano', 'Rambutan', 'Mango',
+    'Dragonfruit', 'Apple', 'Avocado', 'Calamansi', 'Coconut', 'Guava',
+    'Jackfruit', 'Lanzones', 'Orange', 'Passion Fruit', 'Pomelo',
+    'Strawberry', 'Watermelon',
+  ],
+  Vegetables: [
+    'Talong', 'Pechay', 'Okra', 'Ampalaya', 'Pipino', 'Kalabasa', 'Kamatis',
+    'Sitaw', 'Mushroom', 'Lettuce', 'Kale', 'Basil', 'Eggplant', 'Cabbage',
+    'Cauliflower', 'Celery', 'Corn', 'Cucumber', 'Onion', 'Garlic', 'Spinach',
+    'Squash', 'Tomato',
+  ],
+  'Root Crops': [
+    'Ginger', 'Cassava', 'Carrot', 'Potato', 'Radish', 'Sweet Potato', 'Taro',
+    'Turmeric', 'Yam',
+  ],
+  Rice: ['Rice'],
+};
+
+export const CROP_CATEGORY_BY_NAME: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(cropCategoryEntries).flatMap(([category, names]) =>
+      names.map((name) => [normalizeCropName(name), category] as const),
+    ),
+  ),
+);
+
 export const cropSchema = z.object({
   id: z.string(),
   name: z.string(),
   isActive: z.boolean(),
   categoryId: z.number(),
   categoryName: z.string(),
-  inventoryQuantity: z.number().nullable(),
-  inventoryUnit: unitSchema.nullable(),
 });
 export type Crop = z.infer<typeof cropSchema>;
-
-const inventoryAmountSchema = z.number({ error: 'Enter a stock quantity or leave it blank.' })
-  .min(0, { error: 'The stock quantity cannot be negative.' })
-  .max(999999.999, { error: 'That stock quantity is too large.' })
-  .refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6, {
-    error: 'Use at most 3 decimal places.',
-  });
 
 const cropNameSchema = z
   .string()
   .trim()
+  .transform((name) => name.replace(/\s+/g, ' '))
+  .pipe(z.string()
   .min(1, { error: 'Enter the crop name.' })
-  .max(80, { error: 'The name is too long (80 characters max).' });
+  .max(80, { error: 'The name is too long (80 characters max).' }));
 
 export const createCropSchema = z.object({
   categoryId: z.number({ error: 'Choose a category.' }).int().positive({ error: 'Choose a category.' }),
   name: cropNameSchema,
-  inventoryQuantity: inventoryAmountSchema.nullable().default(null),
-  inventoryUnit: unitSchema.nullable().default(null),
-}).superRefine((value, ctx) => {
-  if ((value.inventoryQuantity === null) !== (value.inventoryUnit === null)) {
-    ctx.addIssue({ code: 'custom', path: ['inventoryUnit'], message: 'Choose a unit when tracking crop stock.' });
-  }
+  confirmCategory: z.boolean().optional(),
 });
 export type CreateCropInput = z.infer<typeof createCropSchema>;
 
@@ -78,17 +99,11 @@ export const updateCropSchema = z
   .object({
     name: cropNameSchema.optional(),
     isActive: z.boolean().optional(),
-    inventoryQuantity: inventoryAmountSchema.nullable().optional(),
-    inventoryUnit: unitSchema.nullable().optional(),
+    confirmCategory: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
-    if (Object.values(value).every((item) => item === undefined)) {
+    if (value.name === undefined && value.isActive === undefined) {
       ctx.addIssue({ code: 'custom', message: 'Nothing to change.' });
-    }
-    if ((value.inventoryQuantity !== undefined) !== (value.inventoryUnit !== undefined)) {
-      ctx.addIssue({ code: 'custom', path: ['inventoryUnit'], message: 'Set both the stock quantity and unit, or clear both.' });
-    } else if (value.inventoryQuantity !== undefined && (value.inventoryQuantity === null) !== (value.inventoryUnit === null)) {
-      ctx.addIssue({ code: 'custom', path: ['inventoryUnit'], message: 'Choose a unit when tracking crop stock.' });
     }
   });
 export type UpdateCropInput = z.infer<typeof updateCropSchema>;
@@ -203,6 +218,18 @@ export type CropRequestRecord = z.infer<typeof cropRequestRecordSchema>;
 export const cropRequestListSchema = z.object({ records: z.array(cropRequestRecordSchema) });
 export type CropRequestList = z.infer<typeof cropRequestListSchema>;
 
+export const cropStockRecordSchema = z.object({
+  cropId: z.uuid(),
+  cropName: z.string(),
+  categoryName: z.string(),
+  isActive: z.boolean(),
+  availableGrams: z.number(),
+  availablePieces: z.number(),
+});
+export type CropStockRecord = z.infer<typeof cropStockRecordSchema>;
+export const cropStockListSchema = z.object({ records: z.array(cropStockRecordSchema) });
+export type CropStockList = z.infer<typeof cropStockListSchema>;
+
 // ---------------- Farm supplies ----------------
 const supplyNameSchema = z.string().trim().min(1, { error: 'Enter a supply name.' })
   .max(100, { error: 'Supply names must be 100 characters or fewer.' });
@@ -212,17 +239,35 @@ const stockAmountSchema = z.number({ error: 'Enter a number.' }).min(0)
     error: 'Use at most 3 decimal places.',
   });
 
+export const FARM_SUPPLY_UNITS = ['pcs', 'kg', 'g', 'L', 'ml', 'pack', 'other'] as const;
+export const farmSupplyUnitSchema = z.preprocess((value) => {
+  if (typeof value !== 'string') return value;
+  const normalized = value.trim().toLocaleLowerCase('en');
+  const aliases: Record<string, (typeof FARM_SUPPLY_UNITS)[number]> = {
+    pc: 'pcs', pcs: 'pcs', piece: 'pcs', pieces: 'pcs',
+    kg: 'kg', kilogram: 'kg', kilograms: 'kg',
+    g: 'g', gram: 'g', grams: 'g',
+    l: 'L', liter: 'L', liters: 'L', litre: 'L', litres: 'L',
+    ml: 'ml', milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml',
+    pack: 'pack', packs: 'pack', other: 'other',
+  };
+  return aliases[normalized] ?? value;
+}, z.enum(FARM_SUPPLY_UNITS));
+export type FarmSupplyUnit = z.infer<typeof farmSupplyUnitSchema>;
+
+const nullableStockAmountSchema = stockAmountSchema.nullable().default(null);
+
 export const createFarmSupplySchema = z.object({
   name: supplyNameSchema,
-  unit: z.string().trim().min(1, { error: 'Enter a unit.' }).max(30),
-  lowStockThreshold: stockAmountSchema,
+  unit: farmSupplyUnitSchema.nullable().default(null),
+  lowStockThreshold: nullableStockAmountSchema,
 });
 export type CreateFarmSupplyInput = z.infer<typeof createFarmSupplySchema>;
 
 export const updateFarmSupplySchema = z.object({
   name: supplyNameSchema.optional(),
-  unit: z.string().trim().min(1).max(30).optional(),
-  lowStockThreshold: stockAmountSchema.optional(),
+  unit: farmSupplyUnitSchema.nullable().optional(),
+  lowStockThreshold: stockAmountSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 }).refine((value) => Object.values(value).some((item) => item !== undefined), {
   error: 'Nothing to change.',
@@ -230,11 +275,27 @@ export const updateFarmSupplySchema = z.object({
 export type UpdateFarmSupplyInput = z.infer<typeof updateFarmSupplySchema>;
 
 export const farmSupplyMovementSchema = z.object({
-  type: z.enum(['restock', 'usage']),
+  type: z.enum(['restock', 'usage', 'adjustment']),
   quantity: quantitySchema,
   movementDate: pastOrTodayDate,
-  reason: z.string().trim().max(300, { error: 'Keep the note under 300 characters.' })
-    .nullish().transform((value) => value || null),
+  reason: z.string().trim().min(1, { error: 'Enter a reason for this movement.' })
+    .max(300, { error: 'Keep the reason under 300 characters.' }),
+  adjustmentDirection: z.enum(['increase', 'decrease']).optional(),
+  cropId: z.uuid().nullable().optional(),
+  expenseId: z.uuid().nullable().optional(),
+}).superRefine((value, ctx) => {
+  if (value.type === 'adjustment' && value.adjustmentDirection === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['adjustmentDirection'], message: 'Choose whether to increase or decrease stock.' });
+  }
+  if (value.type !== 'adjustment' && value.adjustmentDirection !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['adjustmentDirection'], message: 'Only adjustments have a direction.' });
+  }
+  if (value.cropId && value.type !== 'usage') {
+    ctx.addIssue({ code: 'custom', path: ['cropId'], message: 'Link a crop only to a usage movement.' });
+  }
+  if (value.expenseId && value.type !== 'restock') {
+    ctx.addIssue({ code: 'custom', path: ['expenseId'], message: 'Link an expense only to a restock.' });
+  }
 });
 export type FarmSupplyMovementInput = z.infer<typeof farmSupplyMovementSchema>;
 
@@ -242,8 +303,8 @@ export const farmSupplyRecordSchema = z.object({
   id: z.string(),
   name: z.string(),
   quantity: z.number(),
-  unit: z.string(),
-  lowStockThreshold: z.number(),
+  unit: z.string().nullable(),
+  lowStockThreshold: z.number().nullable(),
   isActive: z.boolean(),
   createdAt: z.string(),
 });
@@ -253,13 +314,16 @@ export const farmSupplyMovementRecordSchema = z.object({
   id: z.string(),
   supplyId: z.string(),
   supplyName: z.string(),
-  type: z.enum(['restock', 'usage']),
+  type: z.enum(['restock', 'usage', 'adjustment']),
+  adjustmentDirection: z.enum(['increase', 'decrease']).nullable(),
   quantity: z.number(),
   quantityAfter: z.number(),
   movementDate: z.string(),
   reason: z.string().nullable(),
   recordedByName: z.string(),
   recordedAt: z.string(),
+  cropName: z.string().nullable(),
+  expenseDescription: z.string().nullable(),
 });
 export type FarmSupplyMovementRecord = z.infer<typeof farmSupplyMovementRecordSchema>;
 
@@ -268,3 +332,14 @@ export const farmSupplyListSchema = z.object({
   movements: z.array(farmSupplyMovementRecordSchema),
 });
 export type FarmSupplyList = z.infer<typeof farmSupplyListSchema>;
+
+export const farmSupplyAlertListSchema = z.object({
+  supplies: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    quantity: z.number(),
+    unit: z.string().nullable(),
+    lowStockThreshold: z.number(),
+  })),
+});
+export type FarmSupplyAlertList = z.infer<typeof farmSupplyAlertListSchema>;

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { dashboardQuery } from '@harvestgo/shared';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { parseQuery } from '../middleware/validate.js';
-import { dashboardAnalytics, dashboardLatestRecords, dashboardSummary } from '../services/dashboardService.js';
+import { dashboardAnalytics, dashboardLatestRecords, dashboardSummary, dashboardSupplyAlerts } from '../services/dashboardService.js';
 
 export function createDashboardRouter() {
   const router = Router();
@@ -18,6 +18,10 @@ export function createDashboardRouter() {
 
   router.get('/latest-records', async (req, res) => {
     res.json(await dashboardLatestRecords(req.auth!));
+  });
+
+  router.get('/supply-alerts', async (req, res) => {
+    res.json(await dashboardSupplyAlerts(req.auth!));
   });
 
   return router;

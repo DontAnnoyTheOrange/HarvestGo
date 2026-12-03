@@ -3,7 +3,7 @@ import { createCropRequestSchema, reviewCropRequestSchema } from '@harvestgo/sha
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { validateBody } from '../middleware/validate.js';
-import { createCropRequest, listCropRequests, reviewCropRequest } from '../services/cropRequestService.js';
+import { createCropRequest, listCropRequests, listCropStock, reviewCropRequest } from '../services/cropRequestService.js';
 import { parseUuid } from '../utils/ids.js';
 
 export function createCropRequestsRouter() {
@@ -12,6 +12,10 @@ export function createCropRequestsRouter() {
 
   router.get('/', async (req, res) => {
     res.json(await listCropRequests(req.auth!));
+  });
+
+  router.get('/stock', async (req, res) => {
+    res.json(await listCropStock(req.auth!));
   });
 
   router.post('/', validateBody(createCropRequestSchema), async (req, res) => {

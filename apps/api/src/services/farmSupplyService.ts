@@ -3,32 +3,41 @@ import type {
   CreateFarmSupplyInput, FarmSupplyList, FarmSupplyMovementInput, FarmSupplyRecord, UpdateFarmSupplyInput,
 } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
-import { throwDbError } from '../utils/dbErrors.js';
-import { HttpError } from '../utils/errors.js';
+import { rpcResult, throwDbError } from '../utils/dbErrors.js';
+import { HttpError, ServiceUnavailableError } from '../utils/errors.js';
 import { oneOf } from '../utils/embeds.js';
 
 const supplyRow = z.object({
   id: z.string(),
   name: z.string(),
   quantity: z.coerce.number(),
-  unit: z.string(),
-  low_stock_threshold: z.coerce.number(),
+  unit: z.string().nullable(),
+  low_stock_threshold: z.preprocess(
+    (value) => value === null || value === undefined ? value : Number(value),
+    z.number().nullable(),
+  ),
   is_active: z.boolean(),
   created_at: z.string(),
 });
 const nameRow = z.object({ name: z.string() });
 const profileRow = z.object({ full_name: z.string() });
+const expenseRow = z.object({ description: z.string() });
 const movementRow = z.object({
   id: z.string(),
   supply_id: z.string(),
-  movement_type: z.enum(['restock', 'usage']),
+  movement_type: z.enum(['restock', 'usage', 'adjustment']),
+  adjustment_direction: z.enum(['increase', 'decrease']).nullable(),
   quantity: z.coerce.number(),
   quantity_after: z.coerce.number(),
   movement_date: z.string(),
   reason: z.string().nullable(),
   recorded_at: z.string(),
+  crop_id: z.string().nullable(),
+  expense_id: z.string().nullable(),
   farm_supplies: z.union([nameRow, z.array(nameRow)]).nullable(),
   profiles: z.union([profileRow, z.array(profileRow)]).nullable(),
+  crops: z.union([nameRow, z.array(nameRow)]).nullable(),
+  expenses: z.union([expenseRow, z.array(expenseRow)]).nullable(),
 });
 
 function toSupply(raw: unknown): FarmSupplyRecord {
@@ -49,7 +58,7 @@ export async function listFarmSupplies(actor: AuthContext): Promise<FarmSupplyLi
     actor.db.from('farm_supplies').select('id,name,quantity,unit,low_stock_threshold,is_active,created_at')
       .eq('is_active', true).order('name'),
     actor.db.from('farm_supply_movements')
-      .select('id,supply_id,movement_type,quantity,quantity_after,movement_date,reason,recorded_at,farm_supplies(name),profiles(full_name)')
+      .select('id,supply_id,movement_type,adjustment_direction,quantity,quantity_after,movement_date,reason,recorded_at,crop_id,expense_id,farm_supplies(name),profiles(full_name),crops(name),expenses(description)')
       .order('recorded_at', { ascending: false }).limit(25),
   ]);
   if (supplies.error) throwDbError(supplies.error, 'Farm supplies');
@@ -64,12 +73,15 @@ export async function listFarmSupplies(actor: AuthContext): Promise<FarmSupplyLi
         supplyId: row.supply_id,
         supplyName: oneOf(row.farm_supplies)?.name ?? '(unknown supply)',
         type: row.movement_type,
+        adjustmentDirection: row.adjustment_direction,
         quantity: row.quantity,
         quantityAfter: row.quantity_after,
         movementDate: row.movement_date,
         reason: row.reason,
         recordedByName: oneOf(row.profiles)?.full_name ?? '',
         recordedAt: row.recorded_at,
+        cropName: oneOf(row.crops)?.name ?? null,
+        expenseDescription: oneOf(row.expenses)?.description ?? null,
       };
     }),
   };
@@ -108,21 +120,20 @@ export async function recordFarmSupplyMovement(
   id: string,
   input: FarmSupplyMovementInput,
 ) {
-  const { data, error } = await actor.db.rpc('record_farm_supply_movement', {
+  if (input.type === 'adjustment' && actor.role !== 'general_manager') {
+    throw new HttpError(403, 'FORBIDDEN', 'Only the General Manager can make stock adjustments.');
+  }
+  const movementId = await rpcResult(actor.db.rpc('record_farm_supply_movement', {
     p_supply_id: id,
     p_movement_type: input.type,
     p_quantity: input.quantity,
     p_movement_date: input.movementDate,
     p_reason: input.reason,
-  });
-  if (error) {
-    if (error.message.includes('INSUFFICIENT_STOCK')) {
-      throw new HttpError(409, 'INSUFFICIENT_STOCK', 'There is not enough stock to record this usage.');
-    }
-    if (error.message.includes('SUPPLY_NOT_FOUND')) {
-      throw new HttpError(404, 'NOT_FOUND', 'Farm supply not found or inactive.');
-    }
-    throwDbError(error, 'Farm supply movement');
-  }
-  return z.string().uuid().parse(data);
+    p_crop_id: input.cropId ?? null,
+    p_expense_id: input.expenseId ?? null,
+    p_adjustment_direction: input.adjustmentDirection ?? null,
+  }), 'Farm supply movement');
+  const parsedId = z.string().uuid().safeParse(movementId);
+  if (!parsedId.success) throw new ServiceUnavailableError('Farm supply movement returned an invalid record id.');
+  return parsedId.data;
 }

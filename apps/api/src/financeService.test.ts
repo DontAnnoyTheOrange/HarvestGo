@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createExpense, deleteExpense, updateExpense } from './services/expenseService.js';
 import { createSale, updateSale } from './services/saleService.js';
-import { dashboardAnalytics, dashboardLatestRecords, dashboardSummary } from './services/dashboardService.js';
+import { dashboardAnalytics, dashboardLatestRecords, dashboardSummary, dashboardSupplyAlerts } from './services/dashboardService.js';
 
 /** A pretend database call: any chain of .select().eq()... finally resolves to `result`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -176,5 +176,28 @@ describe('dashboard latest records', () => {
     expect(result.records.map((record) => record.id)).toEqual(['h1', 'e1']);
     expect(result.records[0]).toMatchObject({ recordType: 'Harvest', description: 'Mushroom', quantity: 5, unit: 'kg', recordedBy: 'Bee' });
     expect(result.errors).toEqual({ harvests: null, sales: 'Could not load recent sales.', expenses: null });
+  });
+});
+
+describe('dashboard farm supply alerts', () => {
+  it('returns only active supplies at or below an explicitly set threshold', async () => {
+    const db = fakeDb({
+      data: [
+        { id: 's1', name: 'Seeds', quantity: '2', unit: 'pack', low_stock_threshold: '5' },
+        { id: 's2', name: 'Concoction', quantity: '7', unit: null, low_stock_threshold: '5' },
+        { id: 's3', name: 'Rubberband', quantity: '0', unit: null, low_stock_threshold: null },
+      ],
+      error: null,
+    });
+    const result = await dashboardSupplyAlerts(actor('administrative_staff', 'u1', db));
+    expect(result.supplies).toEqual([{
+      id: 's1', name: 'Seeds', quantity: 2, unit: 'pack', lowStockThreshold: 5,
+    }]);
+  });
+
+  it('surfaces database errors instead of showing an empty alert card', async () => {
+    const db = fakeDb({ data: null, error: { code: '42501', message: 'permission denied' } });
+    await expect(dashboardSupplyAlerts(actor('general_manager', 'gm', db)))
+      .rejects.toMatchObject({ status: 403 });
   });
 });

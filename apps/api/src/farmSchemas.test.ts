@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCropRequestSchema, createCropSchema, createFarmSupplySchema, createHarvestSchema, farmSupplyMovementSchema,
-  isValidIsoDate, todayInManila, updateCropSchema, updateHarvestSchema,
+  CROP_CATEGORY_BY_NAME, createCropRequestSchema, createCropSchema, createFarmSupplySchema,
+  createHarvestSchema, farmSupplyMovementSchema, isValidIsoDate, normalizeCropName,
+  todayInManila, updateCropSchema, updateHarvestSchema,
 } from '@harvestgo/shared';
 
 const crop = '3f2a4d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
@@ -14,18 +15,15 @@ describe('harvest rules (shared by the screen and the server)', () => {
     if (r.success) expect(r.data.notes).toBeNull();
   });
 
-  it('only tracks crop inventory when both a verified quantity and its unit are provided', () => {
+  it('accepts crop names and category confirmation without writing manual inventory', () => {
     const newCrop = createCropSchema.safeParse({ categoryId: 1, name: 'Mushroom' });
     expect(newCrop.success).toBe(true);
-    if (newCrop.success) expect(newCrop.data).toMatchObject({ inventoryQuantity: null, inventoryUnit: null });
-    expect(createCropSchema.safeParse({
-      categoryId: 1, name: 'Mushroom', inventoryQuantity: 0, inventoryUnit: 'kg',
-    }).success).toBe(true);
-    expect(createCropSchema.safeParse({
-      categoryId: 1, name: 'Mushroom', inventoryQuantity: 5, inventoryUnit: null,
-    }).success).toBe(false);
-    expect(updateCropSchema.safeParse({ inventoryQuantity: 3 }).success).toBe(false);
-    expect(updateCropSchema.safeParse({ inventoryQuantity: 3, inventoryUnit: 'pcs' }).success).toBe(true);
+    if (newCrop.success) expect(newCrop.data).not.toHaveProperty('inventoryQuantity');
+    expect(createCropSchema.safeParse({ categoryId: 1, name: 'Unknown Crop', confirmCategory: true }).success).toBe(true);
+    expect(updateCropSchema.safeParse({ name: 'Unknown Crop', confirmCategory: true }).success).toBe(true);
+    expect(CROP_CATEGORY_BY_NAME[normalizeCropName('  Mushrooms  ')]).toBe('Vegetables');
+    expect(CROP_CATEGORY_BY_NAME[normalizeCropName('Dragonfruit')]).toBe('Fruits');
+    expect(CROP_CATEGORY_BY_NAME[normalizeCropName('Ginger')]).toBe('Root Crops');
   });
 
   describe('crop request and supply rules', () => {
@@ -42,13 +40,30 @@ describe('harvest rules (shared by the screen and the server)', () => {
       expect(createCropRequestSchema.safeParse({ cropId: crop, quantity: 1, unit: 'bags' }).success).toBe(false);
     });
 
-    it('accepts supply thresholds and restock movements but rejects future movement dates', () => {
-      expect(createFarmSupplySchema.safeParse({ name: 'Seeds', unit: 'packs', lowStockThreshold: 5 }).success).toBe(true);
+    it('allows unset supply metadata and normalizes selectable unit aliases', () => {
+      const supply = createFarmSupplySchema.safeParse({ name: 'Seeds', unit: 'Packs', lowStockThreshold: null });
+      expect(supply.success).toBe(true);
+      if (supply.success) expect(supply.data).toMatchObject({ unit: 'pack', lowStockThreshold: null });
+      expect(createFarmSupplySchema.safeParse({ name: 'Seeds' }).success).toBe(true);
+    });
+
+    it('requires reasons and validates adjustment and link fields', () => {
       expect(farmSupplyMovementSchema.safeParse({
         type: 'restock', quantity: 10, movementDate: todayInManila(), reason: '',
+      }).success).toBe(false);
+      expect(farmSupplyMovementSchema.safeParse({
+        type: 'adjustment', quantity: 1, movementDate: todayInManila(), reason: 'Count correction',
+      }).success).toBe(false);
+      expect(farmSupplyMovementSchema.safeParse({
+        type: 'adjustment', quantity: 1, movementDate: todayInManila(), reason: 'Count correction',
+        adjustmentDirection: 'decrease',
       }).success).toBe(true);
       expect(farmSupplyMovementSchema.safeParse({
-        type: 'usage', quantity: 1, movementDate: '2999-01-01',
+        type: 'usage', quantity: 1, movementDate: todayInManila(), reason: 'Used for crop',
+        expenseId: crop,
+      }).success).toBe(false);
+      expect(farmSupplyMovementSchema.safeParse({
+        type: 'usage', quantity: 1, movementDate: '2999-01-01', reason: 'Future',
       }).success).toBe(false);
     });
   });

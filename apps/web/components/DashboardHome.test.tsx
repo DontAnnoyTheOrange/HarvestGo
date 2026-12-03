@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   summaryReload: vi.fn(),
   analyticsReload: vi.fn(),
   latestReload: vi.fn(),
+  supplyAlertsReload: vi.fn(),
 }));
 
 vi.mock('@/lib/useApi', () => ({
@@ -28,6 +29,12 @@ vi.mock('@/lib/useApi', () => ({
       } },
       reload: mocks.analyticsReload,
     };
+    if (path.startsWith('/dashboard/supply-alerts')) return {
+      state: { status: 'ready', data: { supplies: [{
+        id: 'supply-1', name: 'Seeds', quantity: 2, unit: 'pack', lowStockThreshold: 5,
+      }] } },
+      reload: mocks.supplyAlertsReload,
+    };
     return {
       state: { status: 'ready', data: { records: [], errors: { harvests: null, sales: null, expenses: null } } },
       reload: mocks.latestReload,
@@ -49,6 +56,7 @@ beforeEach(() => {
   mocks.summaryReload.mockClear();
   mocks.analyticsReload.mockClear();
   mocks.latestReload.mockClear();
+  mocks.supplyAlertsReload.mockClear();
 });
 
 async function renderDashboard() {
@@ -85,7 +93,10 @@ describe('DashboardHome', () => {
       expect(mocks.summaryReload).toHaveBeenCalledTimes(1);
       expect(mocks.analyticsReload).toHaveBeenCalledTimes(1);
       expect(mocks.latestReload).toHaveBeenCalledTimes(1);
+      expect(mocks.supplyAlertsReload).toHaveBeenCalledTimes(1);
       expect(year.value).toBe(String(new Date().getFullYear() - 1));
+      expect(view.container.textContent).toContain('Seeds');
+      expect(view.container.querySelector('a[href="/farm-supplies"]')?.textContent).toContain('View farm supplies');
     } finally {
       view.unmount();
     }

@@ -7,6 +7,7 @@ import {
   type DashboardAnalytics,
   type DashboardLatestRecords,
   type DashboardSummary,
+  type FarmSupplyAlertList,
 } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
 import { throwDbError } from '../utils/dbErrors.js';
@@ -35,6 +36,16 @@ const saleRows = z.array(z.object({
 const expenseRows = z.array(z.object({
   expense_date: date,
   amount: z.coerce.number(),
+}));
+const farmSupplyRows = z.array(z.object({
+  id: z.string(),
+  name: z.string(),
+  quantity: z.coerce.number(),
+  unit: z.string().nullable(),
+  low_stock_threshold: z.preprocess(
+    (value) => value === null || value === undefined ? value : Number(value),
+    z.number().nullable(),
+  ),
 }));
 const profileEmbed = z.object({ full_name: z.string() });
 const cropEmbed = z.object({ name: z.string() });
@@ -203,4 +214,29 @@ export async function dashboardLatestRecords(actor: AuthContext): Promise<Dashbo
 
   const records = [...harvests, ...sales, ...expenses].sort((a, b) => b.date.localeCompare(a.date));
   return { records, errors };
+}
+
+/** Returns threshold-based alerts using supplies visible to the signed-in user through RLS. */
+export async function dashboardSupplyAlerts(actor: AuthContext): Promise<FarmSupplyAlertList> {
+  const { data, error } = await actor.db.from('farm_supplies')
+    .select('id,name,quantity,unit,low_stock_threshold')
+    .eq('is_active', true)
+    .not('low_stock_threshold', 'is', null)
+    .order('quantity');
+  if (error) throwDbError(error, 'Farm supply alerts');
+
+  const rows = farmSupplyRows.parse(data ?? []);
+  return {
+    supplies: rows.flatMap((row) => {
+      const threshold = row.low_stock_threshold;
+      if (threshold === null || row.quantity > threshold) return [];
+      return [{
+        id: row.id,
+        name: row.name,
+        quantity: row.quantity,
+        unit: row.unit,
+        lowStockThreshold: threshold,
+      }];
+    }),
+  };
 }
