@@ -187,6 +187,29 @@ describe('v2 document rendering', () => {
     expect(unsafe).not.toContain('<figcaption><img>');
   });
 
+  it('keeps element visibility and layer names in the document and excludes hidden items from PDF output', () => {
+    const document = documentFixture();
+    const title = document.pages[0]!.elements.find((element) => element.type === 'report_title');
+    const pageBreak = document.pages[0]!.elements.find((element) => element.type === 'page_break');
+    const photos = document.pages[0]!.elements.find((element) => element.type === 'photo_group');
+    if (!title || !pageBreak || !photos) throw new Error('The renderer fixture is missing expected elements.');
+    title.layerName = 'Cover title';
+    title.visible = false;
+    pageBreak.visible = false;
+    photos.visible = false;
+
+    const parsed = reportTemplateDocumentSchema.parse(document);
+    expect(parsed.pages[0]?.elements.find((element) => element.type === 'report_title')).toMatchObject({
+      layerName: 'Cover title',
+      visible: false,
+      locked: false,
+    });
+    const { html } = render(parsed);
+    expect(html).not.toContain('Quarterly Accomplishment Report');
+    expect(html).not.toContain('<div class="v2-page-break"');
+    expect((html.match(/class="v2-page"/g) ?? []).length).toBe(2);
+  });
+
   it('rejects invalid v2 documents before producing HTML', () => {
     const invalid = { ...documentFixture(), schemaVersion: 1 } as unknown as ReportTemplateDocument;
     expect(() => render(invalid)).toThrow(/saved report layout is invalid/i);

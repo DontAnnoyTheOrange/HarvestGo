@@ -73,7 +73,8 @@ describe('report template editor wiring', () => {
       });
 
       expect(view.container.querySelector('[aria-label="Edit report template"]')).not.toBeNull();
-      expect((view.container.querySelector('input') as HTMLInputElement | null)?.value).toBe(OFFICIAL_TEMPLATE_CONFIG.reportTitle);
+      const reportTitle = Array.from(view.container.querySelectorAll('input')).find((input) => input.value === OFFICIAL_TEMPLATE_CONFIG.reportTitle);
+      expect(reportTitle?.value).toBe(OFFICIAL_TEMPLATE_CONFIG.reportTitle);
     } finally {
       view.unmount();
     }

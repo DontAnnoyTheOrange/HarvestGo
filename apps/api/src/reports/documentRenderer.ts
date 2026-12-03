@@ -188,6 +188,7 @@ function photoFigure(
 }
 
 function elementHtml(element: ReportTemplateDocument['pages'][number]['elements'][number], input: DocumentRenderInput): string {
+  if (!element.visible) return '';
   if (element.type === 'page_break') return '<div class="v2-page-break" aria-hidden="true"></div>';
 
   const p = element.placement;
@@ -254,7 +255,7 @@ function documentCss(input: DocumentRenderInput): string {
       + `.v2-page[data-page-id="${page.id}"] .v2-position-layer{height:${contentHeight}mm}`;
   }).join('\n');
   const pageNumberStyles = input.document.pages.flatMap((page) => page.elements
-    .filter((element) => element.type === 'page_number')
+    .filter((element) => element.visible && element.type === 'page_number')
     .map((element) => {
       if (element.type !== 'page_number') return '';
       const content = element.format.split(/(\{page\}|\{pages\})/g).filter(Boolean).map((token) => {
@@ -301,7 +302,7 @@ ${pages}`;
 function warningsFor(document: ReportTemplateDocument): DocumentLayoutWarning[] {
   const warnings: DocumentLayoutWarning[] = [];
   for (const page of document.pages) {
-    const hasElements = page.elements.some((element) => element.type !== 'page_break');
+    const hasElements = page.elements.some((element) => element.visible && element.type !== 'page_break');
     const hasHeader = page.header.enabled && (page.header.lines.some(Boolean) || page.header.showLogo || page.header.showPageNumber);
     const hasFooter = page.footer.enabled && (page.footer.lines.some(Boolean) || page.footer.showLogo || page.footer.showPageNumber);
     if (!hasElements && !hasHeader && !hasFooter) {
@@ -325,6 +326,7 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
   const pages = parsed.data.pages.flatMap((page) => {
     const groups: typeof page.elements[] = [[]];
     for (const element of page.elements) {
+      if (!element.visible) continue;
       if (element.type === 'page_break') {
         if (groups[groups.length - 1]!.length > 0) groups.push([]);
         continue;

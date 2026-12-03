@@ -126,7 +126,8 @@ async function renderDocumentPdf(
   data: ReportData,
 ): Promise<Buffer> {
   const photoElements = document.pages.flatMap((page) => page.elements)
-    .filter((element) => element.type === 'photo_group' || element.type === 'photo');
+    .filter((element): element is Extract<ReportTemplateDocument['pages'][number]['elements'][number], { type: 'photo_group' | 'photo' }> =>
+      element.visible && (element.type === 'photo_group' || element.type === 'photo'));
   const maxPhotos = photoElements.reduce((max, element) => Math.max(
     max,
     element.type === 'photo_group' ? element.startIndex + element.maxPhotos : element.index + 1,
@@ -138,7 +139,7 @@ async function renderDocumentPdf(
   }
   const photos = maxPhotos > 0 ? await loadPhotos(actor, input.photoIds, maxPhotos) : [];
   const logoElement = document.pages.some((page) =>
-    page.header.showLogo || page.footer.showLogo || page.elements.some((element) => element.type === 'logo'));
+    page.header.showLogo || page.footer.showLogo || page.elements.some((element) => element.visible && element.type === 'logo'));
   const logoDataUri = logoElement ? await loadLogo(actor, document.logoPath) : null;
   const rendered = renderReportDocumentHtml({
     document, data, year: input.year, quarter: input.quarter, photos, logoDataUri,

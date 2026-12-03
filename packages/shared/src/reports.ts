@@ -99,6 +99,9 @@ const templateElementPlacementSchema = z.discriminatedUnion('mode', [
 ]);
 const templateElementBase = {
   id: templateElementIdSchema,
+  layerName: z.string().max(100).default(''),
+  visible: z.boolean().default(true),
+  locked: z.boolean().default(false),
   placement: templateElementPlacementSchema,
   breakBefore: z.enum(['auto', 'page']).default('auto'),
   keepTogether: z.boolean().default(false),
@@ -203,7 +206,13 @@ const templateElementSchema = z.discriminatedUnion('type', [
   }),
   z.object({ ...templateElementBase, type: z.literal('divider'), color: templateColorSchema, thicknessMm: z.number().min(0.1).max(5) }),
   z.object({ ...templateElementBase, type: z.literal('page_number'), format: text(40), ...templateTextStyle }),
-  z.object({ id: templateElementIdSchema, type: z.literal('page_break') }),
+  z.object({
+    id: templateElementIdSchema,
+    type: z.literal('page_break'),
+    layerName: z.string().max(100).default(''),
+    visible: z.boolean().default(true),
+    locked: z.boolean().default(false),
+  }),
 ]);
 
 const templatePageSchema = z.object({

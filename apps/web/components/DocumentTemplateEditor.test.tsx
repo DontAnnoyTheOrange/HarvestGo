@@ -50,7 +50,7 @@ async function renderEditor() {
 }
 
 function button(container: HTMLElement, label: string): HTMLButtonElement {
-  const found = Array.from(container.querySelectorAll('button')).find((candidate) => candidate.textContent?.includes(label));
+  const found = Array.from(container.querySelectorAll('button')).find((candidate) => candidate.textContent?.includes(label) || candidate.getAttribute('aria-label')?.includes(label));
   if (!(found instanceof HTMLButtonElement)) throw new Error(`Button "${label}" was not found.`);
   return found;
 }
@@ -94,6 +94,7 @@ describe('DocumentTemplateEditor', () => {
         addElement.value = 'photo_group';
         addElement.dispatchEvent(new Event('change', { bubbles: true }));
       });
+      await act(async () => button(container, 'Properties').click());
       expect(container.textContent).toContain('Start photo');
       expect(container.textContent).toContain('Continue to pages');
 
@@ -110,7 +111,7 @@ describe('DocumentTemplateEditor', () => {
         name.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => button(container, 'Load saved draft').click());
-      expect(container.querySelector<HTMLInputElement>('#document-name')?.value).toBe('Quarterly Farm Report');
+      expect(container.querySelector<HTMLInputElement>('#document-name')?.value).toBe('Quarterly report starter');
 
       await act(async () => {
         button(container, 'Preview PDF').click();
@@ -166,6 +167,7 @@ describe('DocumentTemplateEditor', () => {
       const reordered = Array.from(canvas.querySelectorAll<HTMLButtonElement>('button[draggable="true"]'));
       expect(reordered[0]?.getAttribute('aria-label')).toContain('Enter text.');
 
+      await act(async () => button(view.container, 'Properties').click());
       const placement = Array.from(view.container.querySelectorAll('label'))
         .find((label) => label.textContent?.startsWith('Placement'))
         ?.querySelector('select');
@@ -175,7 +177,7 @@ describe('DocumentTemplateEditor', () => {
         placement.dispatchEvent(new Event('change', { bubbles: true }));
       });
 
-      const content = canvas.firstElementChild as HTMLDivElement;
+      const content = canvas.querySelector('[data-canvas-content]') as HTMLDivElement;
       Object.defineProperty(content, 'getBoundingClientRect', {
         configurable: true,
         value: () => ({ left: 0, top: 0, width: 400, height: 600 }),
@@ -202,6 +204,53 @@ describe('DocumentTemplateEditor', () => {
       await act(async () => resize.dispatchEvent(pointerEvent('pointerup', { pointerId: 8, clientX: 150, clientY: 190 })));
       expect(field('WIDTH (%)')).toBe('60');
       expect(field('HEIGHT (%)')).toBe('25');
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('provides template workspace tabs, undo and redo, zoom, and multi-page navigation', async () => {
+    const view = await renderEditor();
+    try {
+      await act(async () => button(view.container, 'Blank flexible report').click());
+      const picker = view.container.querySelector<HTMLSelectElement>('select[aria-label="Add element"]');
+      if (!picker) throw new Error('Element picker was not found.');
+      await act(async () => {
+        picker.value = 'report_title';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+
+      const canvas = view.container.querySelector('[aria-label="Page 1 canvas"]');
+      expect(canvas?.querySelectorAll('button[draggable="true"]')).toHaveLength(1);
+      expect(button(view.container, 'Undo').disabled).toBe(false);
+      const layerName = view.container.querySelector<HTMLInputElement>('[aria-label="Rename Report title"]');
+      if (!layerName) throw new Error('Layer name input was not found.');
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        setter?.call(layerName, 'Cover Title');
+        layerName.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => button(view.container, 'Hide Cover Title').click());
+      expect(canvas?.querySelectorAll('button[draggable="true"]')).toHaveLength(0);
+      await act(async () => button(view.container, 'Undo').click());
+      expect(canvas?.querySelectorAll('button[draggable="true"]')).toHaveLength(1);
+      expect(view.container.querySelector<HTMLInputElement>('[aria-label="Rename Cover Title"]')?.value).toBe('Cover Title');
+      await act(async () => button(view.container, 'Redo').click());
+      expect(canvas?.querySelectorAll('button[draggable="true"]')).toHaveLength(0);
+      await act(async () => button(view.container, 'Undo').click());
+
+      await act(async () => button(view.container, 'Design').click());
+      expect(view.container.textContent).toContain('Report themes');
+      await act(async () => button(view.container, 'Properties').click());
+      expect(view.container.textContent).toContain('Page setup');
+
+      await act(async () => button(view.container, '＋ Add page').click());
+      expect(view.container.querySelectorAll('[aria-label^="Select and drag Page"]')).toHaveLength(2);
+      await act(async () => button(view.container, 'Duplicate page').click());
+      expect(view.container.querySelectorAll('[aria-label^="Select and drag Page"]')).toHaveLength(3);
+
+      await act(async () => button(view.container, 'Zoom in').click());
+      expect(view.container.textContent).toContain('110%');
     } finally {
       view.unmount();
     }

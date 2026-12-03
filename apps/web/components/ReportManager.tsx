@@ -55,6 +55,8 @@ export function ReportManager() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyReloadKey, setHistoryReloadKey] = useState(0);
   const [historyLoad, setHistoryLoad] = useState<HistoryLoad>({ status: 'loading' });
+  const [templateSearch, setTemplateSearch] = useState('');
+  const [templateCategory, setTemplateCategory] = useState<'all' | 'mine' | 'official'>('all');
   const filtered = year !== '' || quarter !== '';
 
   useEffect(() => {
@@ -112,6 +114,14 @@ export function ReportManager() {
   const active = template.state.status === 'ready' ? template.state.data.template : null;
   const activeDocument: ReportTemplateDocument | undefined =
     active?.config.schemaVersion === 2 ? active.config : undefined;
+  const libraryCards = [
+    { title: active?.name ?? 'Official ATI Report', category: 'official' as const, description: active ? `Published version ${active.version} · Official reporting layout` : 'The published DA-ATI reporting layout', kind: 'active' as const },
+    { title: 'Quarterly report starter', category: 'mine' as const, description: 'Flexible starting point with farm records and photo sections', kind: 'starter' as const },
+    { title: 'Blank flexible report', category: 'mine' as const, description: 'Start from a clean page and add only what you need', kind: 'blank' as const },
+  ];
+  const visibleLibraryCards = libraryCards.filter((card) =>
+    (templateCategory === 'all' || card.category === templateCategory) &&
+    card.title.toLowerCase().includes(templateSearch.toLowerCase()));
 
   return (
     <div className="space-y-5">
@@ -165,6 +175,67 @@ export function ReportManager() {
           )}
         </div>
       )}
+
+      <section aria-label="Report template library" className="overflow-hidden rounded-2xl border border-[#e2e8e2] bg-white shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e2e8e2] bg-[#fbfdfb] p-4 sm:p-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#228b3b]">Design workspace</p>
+            <h2 className="mt-1 text-xl font-bold text-[#14532d]">Template Library</h2>
+            <p className="mt-1 text-sm text-slate-600">Choose a published layout or customize a flexible farm report.</p>
+          </div>
+          {isManager && <button type="button" onClick={() => setOpen({ kind: 'document-template' })} className={primaryButton}>＋ Create New Template</button>}
+        </div>
+        <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_15rem] sm:p-5">
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Template categories">
+                {([
+                  ['all', 'All Templates'], ['mine', 'My Templates'], ['official', 'Official Templates'],
+                ] as const).map(([category, label]) => <button key={category} type="button" aria-pressed={templateCategory === category} onClick={() => setTemplateCategory(category)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${templateCategory === category ? 'bg-[#228b3b] text-white' : 'bg-[#f3f5f3] text-slate-700 hover:bg-[#e8f5e9]'}`}>{label}</button>)}
+              </div>
+              <label className="sr-only" htmlFor="report-template-search">Search templates</label>
+              <input id="report-template-search" value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder="Search templates..." className={`${inputClass} mt-0 w-full sm:max-w-xs`} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {visibleLibraryCards.map((card) => (
+                <button key={card.kind} type="button" onClick={() => {
+                  if (!isManager) return;
+                  if (card.kind === 'active') {
+                    if (active?.config.schemaVersion === 2) setOpen({ kind: 'document-template', initial: active.config });
+                    else setOpen({ kind: 'template' });
+                  } else {
+                    setOpen({ kind: 'document-template' });
+                  }
+                }} disabled={!isManager && card.kind !== 'active'} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#228b3b] hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0">
+                  <span className="relative flex h-40 items-center justify-center overflow-hidden bg-[#eff4ef] p-3">
+                    <span className="flex h-full w-[55%] flex-col overflow-hidden rounded-sm bg-white p-3 shadow-md transition group-hover:scale-[1.03]">
+                      <span className="flex items-center gap-1 border-b border-[#e2e8e2] pb-2"><span className="h-3 w-3 rounded-full bg-[#228b3b]" /><span className="text-[7px] font-bold text-[#14532d]">HarvestGo</span></span>
+                      <span className="mt-2 h-2 w-3/4 rounded-sm bg-[#14532d]" /><span className="mt-1 h-1 w-1/2 rounded bg-[#a7c7a7]" />
+                      {card.kind !== 'blank' && <span className="mt-2 h-9 rounded-sm bg-cover bg-center" style={{ backgroundImage: "url('/kabutihanfarm.jpg')" }} />}
+                      <span className="mt-2 h-1 rounded bg-[#e8f5e9]" /><span className="mt-1 h-1 w-5/6 rounded bg-slate-200" />
+                      <span className="mt-2 grid grid-cols-3 gap-1">{[0, 1, 2].map((cell) => <span key={cell} className="h-3 rounded-sm border border-[#dce6dc] bg-[#f8faf8]" />)}</span>
+                    </span>
+                    {card.category === 'official' && <span className="absolute right-3 top-3 rounded-full bg-[#dcfce7] px-2 py-1 text-[9px] font-bold text-[#14532d]">{active ? 'PUBLISHED' : 'OFFICIAL'}</span>}
+                  </span>
+                  <span className="block p-3"><span className="block truncate text-sm font-semibold text-slate-900">{card.title}</span><span className="mt-1 block min-h-8 text-xs leading-4 text-slate-500">{card.description}</span></span>
+                </button>
+              ))}
+              {visibleLibraryCards.length === 0 && <p className="col-span-full rounded-xl border border-dashed border-[#d5dfd5] p-8 text-center text-sm text-slate-500">No templates match your search.</p>}
+            </div>
+            <p className="text-[11px] text-slate-500">Agricultural imagery in these thumbnails is illustrative only; report PDFs use the actual photos attached to the selected report.</p>
+          </div>
+          <aside className="rounded-xl border border-[#e2e8e2] bg-[#fbfdfb] p-4">
+            <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-slate-900">Recent Templates</h3><button type="button" onClick={() => setHistoryOpen((open) => !open)} className="text-xs font-semibold text-[#228b3b] hover:underline">{historyOpen ? 'Hide' : 'View all'}</button></div>
+            {active ? (
+              <div className="mt-4 flex items-center gap-3">
+                <span className="flex h-16 w-12 shrink-0 flex-col gap-1 rounded border border-[#e2e8e2] bg-white p-1.5 shadow-sm"><span className="h-1 w-3/4 bg-[#14532d]" /><span className="h-1 bg-[#e8f5e9]" /><span className="h-6 rounded-sm bg-cover bg-center" style={{ backgroundImage: "url('/kabutihanfarm.jpg')" }} /><span className="h-1 bg-slate-200" /></span>
+                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{active.name}</span><span className="block text-xs text-slate-500">Version {active.version} · Current</span></span>
+              </div>
+            ) : <p className="mt-4 rounded-lg bg-white p-3 text-xs text-slate-500">Set up the official ATI template to see it here.</p>}
+            {isManager && <button type="button" onClick={() => setOpen({ kind: 'document-template' })} className={`${primaryButton} mt-5 w-full`}>＋ Create New Template</button>}
+          </aside>
+        </div>
+      </section>
 
       {historyOpen && isManager && (
         <section aria-label="Published template history" className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
