@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { createActivitySchema, listActivitiesQuery, setActivityStatusSchema, updateActivitySchema } from '@harvestgo/shared';
+import { createActivitySchema, listActivitiesQuery, updateActivitySchema } from '@harvestgo/shared';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
 import {
-  createActivity, deleteActivity, getActivity, listActivities, setActivityStatus, updateActivity,
+  archiveActivity, createActivity, getActivity, listActivities, unarchiveActivity, updateActivity,
 } from '../services/activityService.js';
 import { parseUuid } from '../utils/ids.js';
 
@@ -29,15 +29,12 @@ export function createActivitiesRouter() {
     res.json({ record: await updateActivity(req.auth!, parseUuid(req.params.id, 'Activity'), req.body) });
   });
 
-  // Archive / unarchive
-  router.patch('/:id/status', validateBody(setActivityStatusSchema), async (req, res) => {
-    res.json({ record: await setActivityStatus(req.auth!, parseUuid(req.params.id, 'Activity'), req.body.status) });
+  router.patch('/:id/archive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await archiveActivity(req.auth!, parseUuid(req.params.id, 'Activity')) });
   });
 
-  // Deleting is for the General Manager only (SRS 1.3.1).
-  router.delete('/:id', requireRole('general_manager'), async (req, res) => {
-    await deleteActivity(req.auth!, parseUuid(req.params.id, 'Activity'));
-    res.json({ ok: true });
+  router.patch('/:id/unarchive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await unarchiveActivity(req.auth!, parseUuid(req.params.id, 'Activity')) });
   });
 
   return router;

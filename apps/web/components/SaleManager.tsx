@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   MONEY_SORTS, SALE_TYPES, SALE_TYPE_LABELS, saleListSchema,
-  type MoneySort, type SaleList, type SaleRecord, type SaleType,
+  type MoneySort, type SaleList, type SaleRecord, type SaleType, type RecordStatusFilter as RecordStatusFilterValue,
 } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { amount3, peso, showDate } from '@/lib/format';
@@ -14,12 +14,13 @@ import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { Pagination } from './Pagination';
 import { SaleFormDialog } from './SaleFormDialog';
 import { RecordTabs } from './RecordTabs';
+import { RecordStatusFilter } from './RecordStatusFilter';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<MoneySort, string> = { date_desc: 'Newest first', date_asc: 'Oldest first', amount_desc: 'Largest amount', amount_asc: 'Smallest amount' };
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: SaleList };
-type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: SaleRecord } | { kind: 'delete'; record: SaleRecord };
+type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: SaleRecord } | { kind: 'archive'; record: SaleRecord };
 
 export function SaleManager() {
   const me = useCurrentUser();
@@ -30,17 +31,19 @@ export function SaleManager() {
   const [saleType, setSaleType] = useState<SaleType | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [status, setStatus] = useState<RecordStatusFilterValue>('active');
   const [sort, setSort] = useState<MoneySort>('date_desc');
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [open, setOpen] = useState<Open>({ kind: 'none' });
   const [notice, setNotice] = useState<string | null>(null);
-  const filtered = cropId !== '' || saleType !== '' || from !== '' || to !== '';
+  const [problem, setProblem] = useState<string | null>(null);
+  const filtered = cropId !== '' || saleType !== '' || from !== '' || to !== '' || status !== 'active';
 
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort, status });
     if (cropId) params.set('cropId', cropId);
     if (saleType) params.set('saleType', saleType);
     if (from) params.set('from', from);
@@ -57,13 +60,23 @@ export function SaleManager() {
         if (!cancelled) setLoad({ status: 'error', message: err instanceof Error ? err.message : 'Could not load sales.' });
       });
     return () => { cancelled = true; };
-  }, [page, cropId, saleType, from, to, sort, reloadKey]);
+  }, [page, cropId, saleType, from, to, sort, status, reloadKey]);
 
   const close = () => setOpen({ kind: 'none' });
-  const saved = (message: string) => { close(); setNotice(message); setReloadKey((k) => k + 1); };
+  const saved = (message: string) => { close(); setProblem(null); setNotice(message); setReloadKey((k) => k + 1); };
   const changeFilter = (apply: () => void) => { apply(); setPage(1); setLoad({ status: 'loading' }); };
-  const clearFilters = () => changeFilter(() => { setCropId(''); setSaleType(''); setFrom(''); setTo(''); });
+  const clearFilters = () => changeFilter(() => { setCropId(''); setSaleType(''); setFrom(''); setTo(''); setStatus('active'); });
   const totalPages = load.status === 'ready' ? Math.max(1, Math.ceil(load.data.total / PAGE_SIZE)) : 1;
+
+  async function unarchive(record: SaleRecord) {
+    setProblem(null);
+    try {
+      await apiFetch(`/sales/${record.id}/unarchive`, { method: 'PATCH' });
+      saved('Sale restored. Find it under Status: Active.');
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : 'Could not restore the sale. Please try again.');
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -78,8 +91,9 @@ export function SaleManager() {
       <RecordTabs active="sales" />
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
+      {problem && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 font-medium text-red-900">{problem}</p>}
 
-      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-7">
         <legend className="px-2 text-sm font-semibold">Filter and sort</legend>
         <div className="lg:col-span-2">
           <label htmlFor="f-crop" className="block text-sm font-medium">Crop</label>
@@ -103,13 +117,14 @@ export function SaleManager() {
           <label htmlFor="f-to" className="block text-sm font-medium">To</label>
           <input id="f-to" type="date" value={to} min={from || undefined} onChange={(e) => changeFilter(() => setTo(e.target.value))} className={inputClass} />
         </div>
+        <RecordStatusFilter value={status} onChange={(value) => changeFilter(() => setStatus(value))} />
         <div>
           <label htmlFor="f-sort" className="block text-sm font-medium">Sort</label>
           <select id="f-sort" value={sort} onChange={(e) => changeFilter(() => setSort(e.target.value as MoneySort))} className={inputClass}>
             {MONEY_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
         </div>
-        {filtered && <div className="sm:col-span-2 lg:col-span-6"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="sm:col-span-2 lg:col-span-7"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading sales...</p>}
@@ -122,7 +137,7 @@ export function SaleManager() {
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {filtered ? (<><p>No sales match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
+          {status === 'archived' ? <p>No archived sales records.</p> : filtered ? (<><p>No sales match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
             : (<><p>No sales recorded yet.</p><button onClick={() => setOpen({ kind: 'create' })} className={`${primaryButton} mt-3`}>Record the first sale</button></>)}
         </div>
       )}
@@ -140,6 +155,7 @@ export function SaleManager() {
                   <th scope="col" className="p-3">Product</th>
                   <th scope="col" className="p-3 text-right">Quantity</th>
                   <th scope="col" className="p-3 text-right">Amount</th>
+                  <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3">Recorded by</th>
                   <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
                 </tr>
@@ -159,11 +175,13 @@ export function SaleManager() {
                       </td>
                       <td className="whitespace-nowrap p-3 text-right">{r.quantity !== null && r.unit ? `${amount3.format(r.quantity)} ${r.unit}` : ''}</td>
                       <td className="whitespace-nowrap p-3 text-right font-medium">{peso.format(r.amount)}</td>
+                      <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3">
                         <div className="flex justify-end gap-2">
-                          {canEdit && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${label}`}>Edit</button>}
-                          {isManager && <button onClick={() => setOpen({ kind: 'delete', record: r })} className={`${secondaryButton} !border-red-700 !text-red-700 hover:!bg-red-50`} aria-label={`Delete ${label}`}>Delete</button>}
+                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${label}`}>Edit</button>}
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${label}`}>Archive</button>}
+                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${label}`}>Unarchive</button>}
                         </div>
                       </td>
                     </tr>
@@ -178,12 +196,12 @@ export function SaleManager() {
 
       {open.kind === 'create' && crops.state.status === 'ready' && <SaleFormDialog crops={crops.state.items} onSaved={saved} onClose={close} />}
       {open.kind === 'edit' && crops.state.status === 'ready' && <SaleFormDialog record={open.record} crops={crops.state.items} onSaved={saved} onClose={close} />}
-      {open.kind === 'delete' && (
+      {open.kind === 'archive' && (
         <ConfirmDialog
-          title="Delete this sale?"
-          message={`${open.record.productName ?? open.record.cropName}, ${peso.format(open.record.amount)} on ${showDate(open.record.saleDate)}. This cannot be undone.`}
-          confirmLabel="Delete" onClose={close}
-          onConfirm={async () => { await apiFetch(`/sales/${open.record.id}`, { method: 'DELETE' }); saved('Sale deleted.'); }}
+          title={`Archive "${open.record.productName ?? open.record.cropName} sale of ${showDate(open.record.saleDate)}"?`}
+          message="It will be hidden from the main list, totals and new reports. You can restore it anytime under Status: Archived."
+          confirmLabel="Archive" destructive={false} onClose={close}
+          onConfirm={async () => { await apiFetch(`/sales/${open.record.id}/archive`, { method: 'PATCH' }); saved('Sale archived. Find it under Status: Archived.'); }}
         />
       )}
     </div>

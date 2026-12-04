@@ -3,7 +3,7 @@ import { createHarvestSchema, listHarvestsQuery, updateHarvestSchema } from '@ha
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
-import { createHarvest, deleteHarvest, getHarvest, listHarvests, updateHarvest } from '../services/harvestService.js';
+import { archiveHarvest, createHarvest, getHarvest, listHarvests, unarchiveHarvest, updateHarvest } from '../services/harvestService.js';
 import { parseUuid } from '../utils/ids.js';
 
 export function createHarvestsRouter() {
@@ -26,10 +26,12 @@ export function createHarvestsRouter() {
     res.json({ record: await updateHarvest(req.auth!, parseUuid(req.params.id, 'Harvest record'), req.body) });
   });
 
-  // Deleting is for the General Manager only (SRS 1.3.1).
-  router.delete('/:id', requireRole('general_manager'), async (req, res) => {
-    await deleteHarvest(req.auth!, parseUuid(req.params.id, 'Harvest record'));
-    res.json({ ok: true });
+  router.patch('/:id/archive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await archiveHarvest(req.auth!, parseUuid(req.params.id, 'Harvest record')) });
+  });
+
+  router.patch('/:id/unarchive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await unarchiveHarvest(req.auth!, parseUuid(req.params.id, 'Harvest record')) });
   });
 
   return router;

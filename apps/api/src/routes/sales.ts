@@ -3,7 +3,7 @@ import { createSaleSchema, listSalesQuery, updateSaleSchema } from '@harvestgo/s
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
-import { createSale, deleteSale, listSales, updateSale } from '../services/saleService.js';
+import { archiveSale, createSale, listSales, unarchiveSale, updateSale } from '../services/saleService.js';
 import { parseUuid } from '../utils/ids.js';
 
 export function createSalesRouter() {
@@ -22,9 +22,12 @@ export function createSalesRouter() {
     res.json({ record: await updateSale(req.auth!, parseUuid(req.params.id, 'Sale'), req.body) });
   });
 
-  router.delete('/:id', requireRole('general_manager'), async (req, res) => {
-    await deleteSale(req.auth!, parseUuid(req.params.id, 'Sale'));
-    res.json({ ok: true });
+  router.patch('/:id/archive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await archiveSale(req.auth!, parseUuid(req.params.id, 'Sale')) });
+  });
+
+  router.patch('/:id/unarchive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await unarchiveSale(req.auth!, parseUuid(req.params.id, 'Sale')) });
   });
 
   return router;

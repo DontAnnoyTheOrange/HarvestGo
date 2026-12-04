@@ -4,12 +4,13 @@ import type {
   CreateExpenseInput, ExpenseList, ExpenseRecord, ListExpensesQuery, UpdateExpenseInput,
 } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
+import { ensureRecordActive, setRecordArchived } from '../utils/archive.js';
 import { assertCropUsable, withDateRange } from '../utils/cropCheck.js';
 import { throwDbError } from '../utils/dbErrors.js';
 import { describeEmbeds, embedded, withCropAndPerson } from '../utils/embeds.js';
 import { HttpError } from '../utils/errors.js';
 
-const SELECT = withCropAndPerson('id, crop_id, expense_date, description, amount, quantity, unit');
+const SELECT = withCropAndPerson('id, crop_id, expense_date, description, amount, quantity, unit, archived_at', 'expenses_created_by_fkey');
 const row = embedded.extend({
   id: z.string(),
   crop_id: z.string(),
@@ -18,12 +19,14 @@ const row = embedded.extend({
   amount: z.coerce.number(),
   quantity: z.coerce.number().nullable(),
   unit: unitSchema.nullable(),
+  archived_at: z.string().nullable().default(null),
 });
 
 function toRecord(raw: unknown): ExpenseRecord {
   const r = row.parse(raw);
   return {
     id: r.id,
+    status: r.archived_at === null ? 'active' : 'archived',
     cropId: r.crop_id,
     expenseDate: r.expense_date,
     description: r.description,
@@ -96,12 +99,13 @@ export async function createExpense(actor: AuthContext, input: CreateExpenseInpu
 }
 
 export async function updateExpense(actor: AuthContext, id: string, input: UpdateExpenseInput): Promise<ExpenseRecord> {
-  const found = await actor.db.from('expenses').select('id, created_by, crop_id').eq('id', id).maybeSingle();
+  const found = await actor.db.from('expenses').select('id, created_by, crop_id, archived_at').eq('id', id).maybeSingle();
   if (found.error) throwDbError(found.error, 'Expense');
   if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Expense not found.');
   if (actor.role !== 'general_manager' && found.data.created_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only edit records you entered yourself.');
   }
+  ensureRecordActive(found.data.archived_at, 'Expense');
   if (input.cropId !== found.data.crop_id) await assertCropUsable(actor, input.cropId);
 
   const { data, error } = await actor.db
@@ -122,8 +126,10 @@ export async function updateExpense(actor: AuthContext, id: string, input: Updat
   return toRecord(data);
 }
 
-export async function deleteExpense(actor: AuthContext, id: string): Promise<void> {
-  const { data, error } = await actor.db.from('expenses').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Expense');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Expense not found.');
+export function archiveExpense(actor: AuthContext, id: string): Promise<ExpenseRecord> {
+  return setRecordArchived(actor, 'expenses', id, SELECT, 'Expense', true, toRecord);
+}
+
+export function unarchiveExpense(actor: AuthContext, id: string): Promise<ExpenseRecord> {
+  return setRecordArchived(actor, 'expenses', id, SELECT, 'Expense', false, toRecord);
 }

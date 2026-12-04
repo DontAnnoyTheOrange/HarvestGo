@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { createDocumentUrl, deleteDocument, updateDocument, uploadDocument } from './services/documentService.js';
+import { archiveDocument, createDocumentUrl, updateDocument, uploadDocument } from './services/documentService.js';
 
 /** A pretend database call: any chain of .select().eq()... finally resolves to `result`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,6 +23,7 @@ const actor = (role: string, userId: string, db: unknown) => ({ userId, role, db
 
 const savedRow = {
   id: 'd1', kind: 'photo', original_name: 'field.jpg', mime_type: 'image/jpeg', size_bytes: 12345, caption: 'Harvest day',
+  archived_at: null,
   document_date: '2026-06-10', activity_id: null, uploaded_by: 'u1', created_at: '2026-06-10T00:00:00Z',
   service_activities: null, profiles: { full_name: 'Staff Bee' },
 };
@@ -85,9 +86,9 @@ describe('updateDocument', () => {
     expect(db.from).toHaveBeenCalledTimes(1);
   });
   it('lets the uploader and the Manager change it; 404 if missing', async () => {
-    const own = fakeDb([{ data: { id: 'd1', uploaded_by: 'u1' }, error: null }, { data: savedRow, error: null }]);
+    const own = fakeDb([{ data: { id: 'd1', uploaded_by: 'u1', archived_at: null }, error: null }, { data: savedRow, error: null }]);
     await expect(updateDocument(actor('administrative_staff', 'u1', own), 'd1', input)).resolves.toBeDefined();
-    const mgr = fakeDb([{ data: { id: 'd1', uploaded_by: 'other' }, error: null }, { data: savedRow, error: null }]);
+    const mgr = fakeDb([{ data: { id: 'd1', uploaded_by: 'other', archived_at: null }, error: null }, { data: savedRow, error: null }]);
     await expect(updateDocument(actor('general_manager', 'gm', mgr), 'd1', input)).resolves.toBeDefined();
     await expect(updateDocument(actor('general_manager', 'gm', fakeDb([{ data: null, error: null }])), 'd1', input)).rejects.toMatchObject({ status: 404 });
   });
@@ -111,19 +112,13 @@ describe('createDocumentUrl', () => {
   });
 });
 
-describe('deleteDocument', () => {
-  it('removes the record, then the file', async () => {
-    const db = fakeDb([{ data: { id: 'd1', storage_path: '2026/06/abc.jpg' }, error: null }, { data: [{ id: 'd1' }], error: null }]);
-    await expect(deleteDocument(actor('general_manager', 'gm', db), 'd1')).resolves.toBeUndefined();
-    expect(db.remove).toHaveBeenCalledWith(['2026/06/abc.jpg']);
-  });
-  it('404 and the file is left alone when the record is not found', async () => {
-    const db = fakeDb([{ data: null, error: null }]);
-    await expect(deleteDocument(actor('general_manager', 'gm', db), 'd1')).rejects.toMatchObject({ status: 404 });
+describe('archiveDocument', () => {
+  it('archives the row without touching its private stored file', async () => {
+    const db = fakeDb([
+      { data: savedRow, error: null },
+      { data: { ...savedRow, archived_at: '2026-06-10T00:00:00Z' }, error: null },
+    ]);
+    await expect(archiveDocument(actor('general_manager', 'gm', db), 'd1')).resolves.toMatchObject({ status: 'archived' });
     expect(db.remove).not.toHaveBeenCalled();
-  });
-  it('still succeeds if only the leftover file could not be removed (it is logged)', async () => {
-    const db = fakeDb([{ data: { id: 'd1', storage_path: 'p' }, error: null }, { data: [{ id: 'd1' }], error: null }], { remove: { data: null, error: { message: 'x' } } });
-    await expect(deleteDocument(actor('general_manager', 'gm', db), 'd1')).resolves.toBeUndefined();
   });
 });

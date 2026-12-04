@@ -8,12 +8,14 @@ import {
   type UpdateHarvestInput,
 } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
+import type { PostgrestError } from '@supabase/supabase-js';
+import { ensureRecordActive, setRecordArchived } from '../utils/archive.js';
 import { HttpError } from '../utils/errors.js';
 import { throwDbError } from '../utils/dbErrors.js';
 
 // "crops(...)" and "profiles(...)" pull in the crop name and the recorder's name in the same request.
 const SELECT =
-  'id, crop_id, harvest_date, quantity, unit, linked_sales_quantity, notes, created_by, created_at, crops(name, crop_categories(name)), profiles(full_name)';
+  'id, crop_id, harvest_date, quantity, unit, linked_sales_quantity, notes, created_by, created_at, archived_at, crops(name, crop_categories(name)), profiles!harvest_records_created_by_fkey(full_name)';
 
 const catRow = z.object({ name: z.string() });
 const cropEmbed = z.object({ name: z.string(), crop_categories: z.union([catRow, z.array(catRow)]).nullable() });
@@ -27,6 +29,7 @@ const row = z.object({
   quantity: z.coerce.number(),
   unit: unitSchema,
   linked_sales_quantity: z.coerce.number().default(0),
+  archived_at: z.string().nullable().default(null),
   notes: z.string().nullable(),
   created_by: z.string(),
   created_at: z.string(),
@@ -39,6 +42,7 @@ function toRecord(raw: unknown): HarvestRecord {
   const crop = oneOf(r.crops);
   return {
     id: r.id,
+    status: r.archived_at === null ? 'active' : 'archived',
     cropId: r.crop_id,
     cropName: crop?.name ?? '(unknown crop)',
     categoryName: oneOf(crop?.crop_categories)?.name ?? '',
@@ -61,6 +65,8 @@ function withFilters<Q>(query: Q, f: ListHarvestsQuery): Q {
   if (f.cropId) q = q.eq('crop_id', f.cropId);
   if (f.from) q = q.gte('harvest_date', f.from);
   if (f.to) q = q.lte('harvest_date', f.to);
+  if (f.status === 'active') q = q.is('archived_at', null);
+  else if (f.status === 'archived') q = q.not('archived_at', 'is', null);
   return q as Q;
 }
 
@@ -141,7 +147,7 @@ export async function createHarvest(actor: AuthContext, input: CreateHarvestInpu
 }
 
 export async function updateHarvest(actor: AuthContext, id: string, patch: UpdateHarvestInput): Promise<HarvestRecord> {
-  const found = await actor.db.from('harvest_records').select('id, created_by, crop_id').eq('id', id).maybeSingle();
+  const found = await actor.db.from('harvest_records').select('id, created_by, crop_id, archived_at').eq('id', id).maybeSingle();
   if (found.error) throwDbError(found.error, 'Harvest record');
   if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Harvest record not found.');
 
@@ -149,6 +155,7 @@ export async function updateHarvest(actor: AuthContext, id: string, patch: Updat
   if (actor.role !== 'general_manager' && found.data.created_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only edit records you entered yourself.');
   }
+  ensureRecordActive(found.data.archived_at, 'Harvest record');
   if (patch.cropId !== undefined && patch.cropId !== found.data.crop_id) {
     await assertCropUsable(actor, patch.cropId);
   }
@@ -166,8 +173,17 @@ export async function updateHarvest(actor: AuthContext, id: string, patch: Updat
   return toRecord(data);
 }
 
-export async function deleteHarvest(actor: AuthContext, id: string): Promise<void> {
-  const { data, error } = await actor.db.from('harvest_records').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Harvest record');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Harvest record not found.');
+function archiveHarvestWriteError(error: PostgrestError): never {
+  if (error.message.includes('HARVEST_HAS_ACTIVE_LINKED_SALES')) {
+    throw new HttpError(409, 'HARVEST_HAS_ACTIVE_LINKED_SALES', 'This harvest has linked sales. Archive those sales first.');
+  }
+  throwDbError(error, 'Harvest record');
+}
+
+export function archiveHarvest(actor: AuthContext, id: string): Promise<HarvestRecord> {
+  return setRecordArchived(actor, 'harvest_records', id, SELECT, 'Harvest record', true, toRecord, archiveHarvestWriteError);
+}
+
+export function unarchiveHarvest(actor: AuthContext, id: string): Promise<HarvestRecord> {
+  return setRecordArchived(actor, 'harvest_records', id, SELECT, 'Harvest record', false, toRecord, archiveHarvestWriteError);
 }

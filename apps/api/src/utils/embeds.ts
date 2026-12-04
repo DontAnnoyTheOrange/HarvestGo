@@ -8,8 +8,8 @@ export const profileEmbed = z.object({ full_name: z.string() });
 export const oneOf = <T>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : (v ?? undefined));
 
 /** The same select text used by every list: row fields + crop name + category + recorder. */
-export const withCropAndPerson = (fields: string) =>
-  `${fields}, created_by, created_at, crops(name, crop_categories(name)), profiles(full_name)`;
+export const withCropAndPerson = (fields: string, profileForeignKey: string) =>
+  `${fields}, created_by, created_at, crops(name, crop_categories(name)), profiles!${profileForeignKey}(full_name)`;
 
 export const embedded = z.object({
   created_by: z.string(),

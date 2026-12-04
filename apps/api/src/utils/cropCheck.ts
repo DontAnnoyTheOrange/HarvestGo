@@ -14,11 +14,17 @@ export async function assertCropUsable(actor: AuthContext, cropId: string): Prom
 
 /** Adds the date-range filters that every record list shares. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function withDateRange<Q>(query: Q, column: string, f: { cropId?: string; from?: string; to?: string }): Q {
+export function withDateRange<Q>(
+  query: Q,
+  column: string,
+  f: { cropId?: string; from?: string; to?: string; status?: 'active' | 'archived' | 'all' },
+): Q {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let q: any = query;
   if (f.cropId) q = q.eq('crop_id', f.cropId);
   if (f.from) q = q.gte(column, f.from);
   if (f.to) q = q.lte(column, f.to);
+  if (f.status === 'active') q = q.is('archived_at', null);
+  else if (f.status === 'archived') q = q.not('archived_at', 'is', null);
   return q as Q;
 }

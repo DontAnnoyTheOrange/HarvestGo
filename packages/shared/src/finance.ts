@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordStatusFilterSchema, recordStatusSchema } from './status.js';
 import { todayInManila, unitSchema, type Unit } from './farm.js';
 
 // ---------------- Dates: quarters ----------------
@@ -91,12 +92,14 @@ export const listExpensesQuery = z.object({
   cropId: z.uuid().optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
+  status: recordStatusFilterSchema,
   sort: z.enum(SORTS).default('date_desc'),
 });
 export type ListExpensesQuery = z.infer<typeof listExpensesQuery>;
 
 export const expenseRecordSchema = z.object({
   id: z.string(),
+  status: recordStatusSchema,
   cropId: z.string(),
   cropName: z.string(),
   categoryName: z.string(),
@@ -179,12 +182,14 @@ export const listSalesQuery = z.object({
   saleType: saleTypeSchema.optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
+  status: recordStatusFilterSchema,
   sort: z.enum(SORTS).default('date_desc'),
 });
 export type ListSalesQuery = z.infer<typeof listSalesQuery>;
 
 export const saleRecordSchema = z.object({
   id: z.string(),
+  status: recordStatusSchema,
   cropId: z.string(),
   harvestId: z.string().nullable().default(null),
   cropName: z.string(),

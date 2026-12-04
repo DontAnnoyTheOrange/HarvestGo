@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidIsoDate, todayInManila } from './farm.js';
+import { recordStatusFilterSchema, recordStatusSchema } from './status.js';
 
 /** A photo may be up to 10 MB when picked (it is shrunk before saving); a PDF may be 5 MB. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -52,12 +53,14 @@ export const listDocumentsQuery = z.object({
   activityId: z.uuid().optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
+  status: recordStatusFilterSchema,
   sort: z.enum(DOCUMENT_SORTS).default('date_desc'),
 });
 export type ListDocumentsQuery = z.infer<typeof listDocumentsQuery>;
 
 export const documentRecordSchema = z.object({
   id: z.string(),
+  status: recordStatusSchema,
   kind: documentKindSchema,
   originalName: z.string(),
   mimeType: z.string(),

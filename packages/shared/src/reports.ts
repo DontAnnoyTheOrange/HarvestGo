@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordStatusFilterSchema, recordStatusSchema } from './status.js';
 import { serviceTypeSchema } from './activities.js';
 
 // ====================================================================
@@ -513,11 +514,13 @@ export const listReportsQuery = z.object({
   pageSize: z.coerce.number().int().min(5).max(100).default(20),
   year: period.year.optional(),
   quarter: period.quarter.optional(),
+  status: recordStatusFilterSchema,
 });
 export type ListReportsQuery = z.infer<typeof listReportsQuery>;
 
 export const reportRecordSchema = z.object({
   id: z.string(),
+  status: recordStatusSchema,
   periodYear: z.number(),
   periodQuarter: z.number(),
   templateName: z.string(),

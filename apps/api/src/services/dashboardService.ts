@@ -115,11 +115,11 @@ export async function dashboardAnalytics(
 
   const [harvestResult, salesResult, expenseResult] = await Promise.all([
     actor.db.from('harvest_records').select('harvest_date, quantity, unit')
-      .gte('harvest_date', from).lte('harvest_date', to),
+      .gte('harvest_date', from).lte('harvest_date', to).is('archived_at', null),
     actor.db.from('sales_records').select('sale_date, sale_type, amount')
-      .gte('sale_date', from).lte('sale_date', to),
+      .gte('sale_date', from).lte('sale_date', to).is('archived_at', null),
     actor.db.from('expenses').select('expense_date, amount')
-      .gte('expense_date', from).lte('expense_date', to),
+      .gte('expense_date', from).lte('expense_date', to).is('archived_at', null),
   ]);
   if (harvestResult.error) throwDbError(harvestResult.error, 'Dashboard harvest chart');
   if (salesResult.error) throwDbError(salesResult.error, 'Dashboard sales chart');
@@ -166,14 +166,14 @@ export async function dashboardAnalytics(
 export async function dashboardLatestRecords(actor: AuthContext): Promise<DashboardLatestRecords> {
   const [harvestResult, salesResult, expenseResult] = await Promise.all([
     safeDashboardQuery(actor.db.from('harvest_records')
-      .select('id, harvest_date, quantity, unit, crops(name), profiles(full_name)')
-      .order('harvest_date', { ascending: false }).order('created_at', { ascending: false }).limit(5)),
+      .select('id, harvest_date, quantity, unit, crops(name), profiles!harvest_records_created_by_fkey(full_name)')
+      .order('harvest_date', { ascending: false }).order('created_at', { ascending: false }).limit(5).is('archived_at', null)),
     safeDashboardQuery(actor.db.from('sales_records')
-      .select('id, sale_date, sale_type, product_name, quantity, unit, amount, crops(name), profiles(full_name)')
-      .order('sale_date', { ascending: false }).order('created_at', { ascending: false }).limit(5)),
+      .select('id, sale_date, sale_type, product_name, quantity, unit, amount, crops(name), profiles!sales_records_created_by_fkey(full_name)')
+      .order('sale_date', { ascending: false }).order('created_at', { ascending: false }).limit(5).is('archived_at', null)),
     safeDashboardQuery(actor.db.from('expenses')
-      .select('id, expense_date, description, amount, crops(name), profiles(full_name)')
-      .order('expense_date', { ascending: false }).order('created_at', { ascending: false }).limit(5)),
+      .select('id, expense_date, description, amount, crops(name), profiles!expenses_created_by_fkey(full_name)')
+      .order('expense_date', { ascending: false }).order('created_at', { ascending: false }).limit(5).is('archived_at', null)),
   ]);
 
   const errors = { harvests: null as string | null, sales: null as string | null, expenses: null as string | null };

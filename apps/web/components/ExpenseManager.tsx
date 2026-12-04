@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { MONEY_SORTS, expenseListSchema, type ExpenseList, type ExpenseRecord, type MoneySort } from '@harvestgo/shared';
+import { MONEY_SORTS, expenseListSchema, type ExpenseList, type ExpenseRecord, type MoneySort, type RecordStatusFilter as RecordStatusFilterValue } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { peso, showDate } from '@/lib/format';
 import { useCrops } from '@/lib/useCrops';
@@ -10,12 +10,13 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { ExpenseFormDialog } from './ExpenseFormDialog';
 import { Pagination } from './Pagination';
+import { RecordStatusFilter } from './RecordStatusFilter';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<MoneySort, string> = { date_desc: 'Newest first', date_asc: 'Oldest first', amount_desc: 'Largest amount', amount_asc: 'Smallest amount' };
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: ExpenseList };
-type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: ExpenseRecord } | { kind: 'delete'; record: ExpenseRecord };
+type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: ExpenseRecord } | { kind: 'archive'; record: ExpenseRecord };
 
 export function ExpenseManager() {
   const me = useCurrentUser();
@@ -25,17 +26,19 @@ export function ExpenseManager() {
   const [cropId, setCropId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [status, setStatus] = useState<RecordStatusFilterValue>('active');
   const [sort, setSort] = useState<MoneySort>('date_desc');
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [open, setOpen] = useState<Open>({ kind: 'none' });
   const [notice, setNotice] = useState<string | null>(null);
-  const filtered = cropId !== '' || from !== '' || to !== '';
+  const [problem, setProblem] = useState<string | null>(null);
+  const filtered = cropId !== '' || from !== '' || to !== '' || status !== 'active';
 
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort, status });
     if (cropId) params.set('cropId', cropId);
     if (from) params.set('from', from);
     if (to) params.set('to', to);
@@ -51,13 +54,23 @@ export function ExpenseManager() {
         if (!cancelled) setLoad({ status: 'error', message: err instanceof Error ? err.message : 'Could not load expenses.' });
       });
     return () => { cancelled = true; };
-  }, [page, cropId, from, to, sort, reloadKey]);
+  }, [page, cropId, from, to, sort, status, reloadKey]);
 
   const close = () => setOpen({ kind: 'none' });
-  const saved = (message: string) => { close(); setNotice(message); setReloadKey((k) => k + 1); };
+  const saved = (message: string) => { close(); setProblem(null); setNotice(message); setReloadKey((k) => k + 1); };
   const changeFilter = (apply: () => void) => { apply(); setPage(1); setLoad({ status: 'loading' }); };
-  const clearFilters = () => changeFilter(() => { setCropId(''); setFrom(''); setTo(''); });
+  const clearFilters = () => changeFilter(() => { setCropId(''); setFrom(''); setTo(''); setStatus('active'); });
   const totalPages = load.status === 'ready' ? Math.max(1, Math.ceil(load.data.total / PAGE_SIZE)) : 1;
+
+  async function unarchive(record: ExpenseRecord) {
+    setProblem(null);
+    try {
+      await apiFetch(`/expenses/${record.id}/unarchive`, { method: 'PATCH' });
+      saved('Expense restored. Find it under Status: Active.');
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : 'Could not restore the expense. Please try again.');
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -70,8 +83,9 @@ export function ExpenseManager() {
       </div>
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
+      {problem && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 font-medium text-red-900">{problem}</p>}
 
-      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
         <legend className="px-2 text-sm font-semibold">Filter and sort</legend>
         <div className="lg:col-span-2">
           <label htmlFor="f-crop" className="block text-sm font-medium">Crop</label>
@@ -88,13 +102,14 @@ export function ExpenseManager() {
           <label htmlFor="f-to" className="block text-sm font-medium">To</label>
           <input id="f-to" type="date" value={to} min={from || undefined} onChange={(e) => changeFilter(() => setTo(e.target.value))} className={inputClass} />
         </div>
+        <RecordStatusFilter value={status} onChange={(value) => changeFilter(() => setStatus(value))} />
         <div>
           <label htmlFor="f-sort" className="block text-sm font-medium">Sort</label>
           <select id="f-sort" value={sort} onChange={(e) => changeFilter(() => setSort(e.target.value as MoneySort))} className={inputClass}>
             {MONEY_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
         </div>
-        {filtered && <div className="sm:col-span-2 lg:col-span-5"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="sm:col-span-2 lg:col-span-6"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading expenses...</p>}
@@ -107,7 +122,7 @@ export function ExpenseManager() {
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {filtered ? (<><p>No expenses match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
+          {status === 'archived' ? <p>No archived expense records.</p> : filtered ? (<><p>No expenses match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
             : (<><p>No expenses recorded yet.</p><button onClick={() => setOpen({ kind: 'create' })} className={`${primaryButton} mt-3`}>Record the first expense</button></>)}
         </div>
       )}
@@ -123,6 +138,7 @@ export function ExpenseManager() {
                   <th scope="col" className="p-3">Crop</th>
                   <th scope="col" className="p-3">What it was for</th>
                   <th scope="col" className="p-3 text-right">Amount</th>
+                  <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3">Recorded by</th>
                   <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
                 </tr>
@@ -139,11 +155,13 @@ export function ExpenseManager() {
                         {r.quantity !== null && r.unit !== null && <span className="block text-xs text-leaf-900/60">{r.quantity} {r.unit}</span>}
                       </td>
                       <td className="whitespace-nowrap p-3 text-right font-medium">{peso.format(r.amount)}</td>
+                      <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3">
                         <div className="flex justify-end gap-2">
-                          {canEdit && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit expense ${r.description}`}>Edit</button>}
-                          {isManager && <button onClick={() => setOpen({ kind: 'delete', record: r })} className={`${secondaryButton} !border-red-700 !text-red-700 hover:!bg-red-50`} aria-label={`Delete expense ${r.description}`}>Delete</button>}
+                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit expense ${r.description}`}>Edit</button>}
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive expense ${r.description}`}>Archive</button>}
+                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive expense ${r.description}`}>Unarchive</button>}
                         </div>
                       </td>
                     </tr>
@@ -158,12 +176,12 @@ export function ExpenseManager() {
 
       {open.kind === 'create' && crops.state.status === 'ready' && <ExpenseFormDialog crops={crops.state.items} onSaved={saved} onClose={close} />}
       {open.kind === 'edit' && crops.state.status === 'ready' && <ExpenseFormDialog record={open.record} crops={crops.state.items} onSaved={saved} onClose={close} />}
-      {open.kind === 'delete' && (
+      {open.kind === 'archive' && (
         <ConfirmDialog
-          title="Delete this expense?"
-          message={`${open.record.cropName}: ${open.record.description}, ${peso.format(open.record.amount)} on ${showDate(open.record.expenseDate)}. This cannot be undone.`}
-          confirmLabel="Delete" onClose={close}
-          onConfirm={async () => { await apiFetch(`/expenses/${open.record.id}`, { method: 'DELETE' }); saved('Expense deleted.'); }}
+          title={`Archive "${open.record.description}" expense?`}
+          message="It will be hidden from the main list, totals and new reports. You can restore it anytime under Status: Archived."
+          confirmLabel="Archive" destructive={false} onClose={close}
+          onConfirm={async () => { await apiFetch(`/expenses/${open.record.id}/archive`, { method: 'PATCH' }); saved('Expense archived. Find it under Status: Archived.'); }}
         />
       )}
     </div>

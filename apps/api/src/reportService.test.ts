@@ -4,7 +4,7 @@ import { OFFICIAL_TEMPLATE_CONFIG, OFFICIAL_TEMPLATE_NAME, reportTemplateDocumen
 const renderer = vi.hoisted(() => ({ render: vi.fn(), renderWithDiagnostics: vi.fn() }));
 vi.mock('./reports/pdfRenderer.js', () => ({ pdfRenderer: renderer }));
 
-import { createReportUrl, deleteReport, generateReport, listReports, previewReport, previewTemplatePdf } from './services/reportService.js';
+import { createReportUrl, generateReport, listReports, previewReport, previewTemplatePdf } from './services/reportService.js';
 import {
   deleteTemplateDraft, getTemplateDraft, installOfficialTemplate, saveTemplateConfig, saveTemplateDraft,
 } from './services/templateService.js';
@@ -295,7 +295,7 @@ describe('numbers, history, download, delete', () => {
 
   it('lists reports with their template version and photo count', async () => {
     const db = fakeDb([{ data: [{ ...savedRow, report_documents: [{ count: 3 }] }], count: 1, error: null }]);
-    const out = await listReports(actor('administrative_staff', 'u1', db), { page: 1, pageSize: 20 });
+    const out = await listReports(actor('administrative_staff', 'u1', db), { page: 1, pageSize: 20, status: 'active' });
     expect(out.total).toBe(1);
     expect(out.records[0]).toMatchObject({ photoCount: 3, templateName: OFFICIAL_TEMPLATE_NAME, generatedByName: 'Staff Bee' });
   });
@@ -308,14 +308,6 @@ describe('numbers, history, download, delete', () => {
     await expect(createReportUrl(actor('administrative_staff', 'u1', fakeDb([{ data: null, error: null }])), 'r1')).rejects.toMatchObject({ status: 404 });
   });
 
-  it('deletes the history entry, then the file; 404 leaves the file alone', async () => {
-    const ok = fakeDb([{ data: { id: 'r1', storage_path: 'p.pdf' }, error: null }, { data: [{ id: 'r1' }], error: null }]);
-    await expect(deleteReport(actor('general_manager', 'gm', ok), 'r1')).resolves.toBeUndefined();
-    expect(ok.remove).toHaveBeenCalledWith(['p.pdf']);
-    const none = fakeDb([{ data: null, error: null }]);
-    await expect(deleteReport(actor('general_manager', 'gm', none), 'r1')).rejects.toMatchObject({ status: 404 });
-    expect(none.remove).not.toHaveBeenCalled();
-  });
 });
 
 describe('setting up the official template', () => {

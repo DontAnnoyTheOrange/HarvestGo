@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   ACTIVITY_SORTS, SERVICE_TYPES, SERVICE_TYPE_LABELS, activityListSchema,
-  type ActivityList, type ActivityRecord, type ActivitySort, type ServiceType,
+  type ActivityList, type ActivityRecord, type ActivitySort, type ServiceType, type RecordStatusFilter as RecordStatusFilterValue,
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { showDate } from '@/lib/format';
@@ -13,13 +13,12 @@ import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
 import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { Pagination } from './Pagination';
+import { RecordStatusFilter } from './RecordStatusFilter';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<ActivitySort, string> = { date_desc: 'Newest first', date_asc: 'Oldest first' };
-type StatusFilter = 'active' | 'archived' | 'all';
-
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: ActivityList };
-type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: ActivityRecord } | { kind: 'delete'; record: ActivityRecord };
+type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: ActivityRecord } | { kind: 'archive'; record: ActivityRecord };
 
 export function ActivityManager() {
   const me = useCurrentUser();
@@ -27,7 +26,7 @@ export function ActivityManager() {
   const types = useParticipantTypes();
 
   const [serviceType, setServiceType] = useState<ServiceType | ''>('');
-  const [status, setStatus] = useState<StatusFilter>('active');
+  const [status, setStatus] = useState<RecordStatusFilterValue>('active');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [sort, setSort] = useState<ActivitySort>('date_desc');
@@ -65,12 +64,11 @@ export function ActivityManager() {
   const clearFilters = () => changeFilter(() => { setServiceType(''); setStatus('active'); setFrom(''); setTo(''); });
   const totalPages = load.status === 'ready' ? Math.max(1, Math.ceil(load.data.total / PAGE_SIZE)) : 1;
 
-  async function toggleArchive(r: ActivityRecord) {
+  async function unarchive(r: ActivityRecord) {
     setProblem(null);
-    const next = r.status === 'active' ? 'archived' : 'active';
     try {
-      await apiFetch(`/activities/${r.id}/status`, { method: 'PATCH', json: { status: next } });
-      setNotice(next === 'archived' ? `"${r.title}" archived. Find it again under Status: Archived.` : `"${r.title}" is active again.`);
+      await apiFetch(`/activities/${r.id}/unarchive`, { method: 'PATCH' });
+      setNotice('Activity restored. Find it under Status: Active.');
       setReloadKey((k) => k + 1);
     } catch (err) {
       setProblem(err instanceof ApiRequestError ? err.message : 'Something went wrong. Please try again.');
@@ -106,14 +104,7 @@ export function ActivityManager() {
             {SERVICE_TYPES.map((t) => <option key={t} value={t}>{SERVICE_TYPE_LABELS[t]}</option>)}
           </select>
         </div>
-        <div>
-          <label htmlFor="f-status" className="block text-sm font-medium">Status</label>
-          <select id="f-status" value={status} onChange={(e) => changeFilter(() => setStatus(e.target.value as StatusFilter))} className={inputClass}>
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-            <option value="all">All</option>
-          </select>
-        </div>
+        <RecordStatusFilter value={status} onChange={(value) => changeFilter(() => setStatus(value))} />
         <div>
           <label htmlFor="f-from" className="block text-sm font-medium">From</label>
           <input id="f-from" type="date" value={from} max={to || undefined} onChange={(e) => changeFilter(() => setFrom(e.target.value))} className={inputClass} />
@@ -141,7 +132,7 @@ export function ActivityManager() {
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {filtered ? (<><p>No activities match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
+          {status === 'archived' ? <p>No archived activities.</p> : filtered ? (<><p>No activities match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
             : (<><p>No activities recorded yet.</p><button onClick={() => setOpen({ kind: 'create' })} disabled={!ready} className={`${primaryButton} mt-3`}>Record the first activity</button></>)}
         </div>
       )}
@@ -174,13 +165,13 @@ export function ActivityManager() {
                         <span className="block text-xs">Total {r.totals.total}</span>
                         {present.length > 0 && <span className="block text-xs text-leaf-900/60">{present.join(', ')}</span>}
                       </td>
-                      <td className="p-3"><span className={r.status === 'active' ? 'font-semibold text-leaf-700' : 'font-semibold text-amber-800'}>{r.status === 'active' ? 'Active' : 'Archived'}</span></td>
+                      <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3">
                         <div className="flex flex-wrap justify-end gap-2">
-                          {canEdit && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${r.title}`}>Edit</button>}
-                          {canEdit && <button onClick={() => void toggleArchive(r)} className={secondaryButton} aria-label={`${r.status === 'active' ? 'Archive' : 'Unarchive'} ${r.title}`}>{r.status === 'active' ? 'Archive' : 'Unarchive'}</button>}
-                          {isManager && <button onClick={() => setOpen({ kind: 'delete', record: r })} className={`${secondaryButton} !border-red-700 !text-red-700 hover:!bg-red-50`} aria-label={`Delete ${r.title}`}>Delete</button>}
+                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${r.title}`}>Edit</button>}
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${r.title}`}>Archive</button>}
+                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${r.title}`}>Unarchive</button>}
                         </div>
                       </td>
                     </tr>
@@ -195,12 +186,15 @@ export function ActivityManager() {
 
       {open.kind === 'create' && types.state.status === 'ready' && <ActivityFormDialog types={types.state.data.participantTypes} onSaved={saved} onClose={close} />}
       {open.kind === 'edit' && types.state.status === 'ready' && <ActivityFormDialog record={open.record} types={types.state.data.participantTypes} onSaved={saved} onClose={close} />}
-      {open.kind === 'delete' && (
+      {open.kind === 'archive' && (
         <ConfirmDialog
-          title="Delete this activity?"
-          message={`${open.record.title} (${showDate(open.record.activityDate)}) and its head-counts will be removed for good. Issues and photos linked to it will be kept but unlinked. To keep it out of the way without deleting, use Archive instead.`}
-          confirmLabel="Delete" onClose={close}
-          onConfirm={async () => { await apiFetch(`/activities/${open.record.id}`, { method: 'DELETE' }); saved('Activity deleted.'); }}
+          title={`Archive "${open.record.title}"?`}
+          message="It will be hidden from the main list and new reports. You can restore it anytime under Status: Archived."
+          confirmLabel="Archive" destructive={false} onClose={close}
+          onConfirm={async () => {
+            await apiFetch(`/activities/${open.record.id}/archive`, { method: 'PATCH' });
+            saved('Activity archived. Find it under Status: Archived.');
+          }}
         />
       )}
     </div>

@@ -32,6 +32,20 @@ vi.mock('./Dialog', () => ({
 import { ReportManager } from './ReportManager';
 
 const reportList = { records: [], total: 0, page: 1, pageSize: 20 };
+const report = {
+  id: 'report-1',
+  status: 'active' as const,
+  periodYear: 2026,
+  periodQuarter: 4,
+  templateName: 'ATI report',
+  templateVersion: 1,
+  fileName: 'Q4-2026.pdf',
+  sizeBytes: 1200,
+  photoCount: 0,
+  generatedBy: 'gm-1',
+  generatedByName: 'Grace',
+  generatedAt: '2026-10-01T00:00:00Z',
+};
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -65,6 +79,66 @@ function findButton(container: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('report template editor wiring', () => {
+  it('archives a named report and offers restore from the archived filter', async () => {
+    let active = true;
+    mocks.apiFetch.mockImplementation(async (path: string) => {
+      if (path === '/reports/report-1/archive') {
+        active = false;
+        return { record: { ...report, status: 'archived' } };
+      }
+      if (path === '/reports/report-1/unarchive') {
+        active = true;
+        return { record: report };
+      }
+      if (path.startsWith('/reports?')) {
+        const status = new URLSearchParams(path.split('?')[1]).get('status');
+        return {
+          records: status === 'archived' ? (active ? [] : [{ ...report, status: 'archived' }])
+            : status === 'all' ? [active ? report : { ...report, status: 'archived' }]
+              : active ? [report] : [],
+          total: status === 'archived' ? (active ? 0 : 1) : active || status === 'all' ? 1 : 0,
+          page: 1,
+          pageSize: 20,
+        };
+      }
+      return reportList;
+    });
+
+    const view = await renderManager();
+    try {
+      await act(async () => Promise.resolve());
+      expect(findButton(view.container, 'Archive')).toBeInstanceOf(HTMLButtonElement);
+      await act(async () => findButton(view.container, 'Archive').click());
+      expect(view.container.textContent).toContain('Archive "Q4 2026 report"?');
+      expect(view.container.textContent).toContain('hidden from the main list');
+      const archiveDialog = view.container.querySelector<HTMLElement>('[role="dialog"]');
+      if (!archiveDialog) throw new Error('Archive confirmation dialog was not found.');
+      await act(async () => {
+        findButton(archiveDialog, 'Archive').click();
+        await Promise.resolve();
+      });
+      expect(mocks.apiFetch).toHaveBeenCalledWith('/reports/report-1/archive', { method: 'PATCH' });
+      expect(view.container.textContent).toContain('Report archived. Find it under Status: Archived.');
+
+      const status = view.container.querySelector<HTMLSelectElement>('#f-status');
+      if (!status) throw new Error('Status filter was not found.');
+      await act(async () => {
+        status.value = 'archived';
+        status.dispatchEvent(new Event('change', { bubbles: true }));
+        await Promise.resolve();
+      });
+      expect(view.container.textContent).toContain('Archived');
+      expect(findButton(view.container, 'Unarchive')).toBeInstanceOf(HTMLButtonElement);
+      await act(async () => {
+        findButton(view.container, 'Unarchive').click();
+        await Promise.resolve();
+      });
+      expect(mocks.apiFetch).toHaveBeenCalledWith('/reports/report-1/unarchive', { method: 'PATCH' });
+    } finally {
+      view.unmount();
+    }
+  });
+
   it('opens from the official defaults when no template is active', async () => {
     const view = await renderManager();
     try {

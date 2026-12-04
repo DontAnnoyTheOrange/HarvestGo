@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { HARVEST_SORTS, harvestListSchema, type HarvestList, type HarvestRecord, type HarvestSort } from '@harvestgo/shared';
+import { HARVEST_SORTS, harvestListSchema, type HarvestList, type HarvestRecord, type HarvestSort, type RecordStatusFilter as RecordStatusFilterValue } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { useCrops } from '@/lib/useCrops';
 import { useCurrentUser } from './AppShell';
@@ -9,6 +9,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { inputClass, primaryButton, secondaryButton } from './Dialog';
 import { HarvestFormDialog } from './HarvestFormDialog';
 import { RecordTabs } from './RecordTabs';
+import { RecordStatusFilter } from './RecordStatusFilter';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<HarvestSort, string> = {
@@ -19,7 +20,7 @@ const SORT_LABELS: Record<HarvestSort, string> = {
 };
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: HarvestList };
-type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: HarvestRecord } | { kind: 'delete'; record: HarvestRecord };
+type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: HarvestRecord } | { kind: 'archive'; record: HarvestRecord };
 
 const number = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 3 });
 function showDate(iso: string) {
@@ -35,18 +36,20 @@ export function HarvestManager() {
   const [cropId, setCropId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [status, setStatus] = useState<RecordStatusFilterValue>('active');
   const [sort, setSort] = useState<HarvestSort>('date_desc');
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [open, setOpen] = useState<Open>({ kind: 'none' });
   const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const filtered = cropId !== '' || from !== '' || to !== '';
+  const filtered = cropId !== '' || from !== '' || to !== '' || status !== 'active';
 
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort, status });
     if (cropId) params.set('cropId', cropId);
     if (from) params.set('from', from);
     if (to) params.set('to', to);
@@ -64,11 +67,12 @@ export function HarvestManager() {
     return () => {
       cancelled = true;
     };
-  }, [page, cropId, from, to, sort, reloadKey]);
+  }, [page, cropId, from, to, sort, status, reloadKey]);
 
   const close = () => setOpen({ kind: 'none' });
   function saved(message: string) {
     close();
+    setProblem(null);
     setNotice(message);
     setReloadKey((k) => k + 1);
   }
@@ -82,7 +86,17 @@ export function HarvestManager() {
       setCropId('');
       setFrom('');
       setTo('');
+      setStatus('active');
     });
+  }
+
+  async function unarchive(record: HarvestRecord) {
+    try {
+      await apiFetch(`/harvests/${record.id}/unarchive`, { method: 'PATCH' });
+      saved('Harvest record restored. Find it under Status: Active.');
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : 'Could not restore the harvest record. Please try again.');
+    }
   }
 
   const totalPages = load.status === 'ready' ? Math.max(1, Math.ceil(load.data.total / PAGE_SIZE)) : 1;
@@ -100,8 +114,9 @@ export function HarvestManager() {
       <RecordTabs active="harvests" />
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
+      {problem && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 font-medium text-red-900">{problem}</p>}
 
-      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
         <legend className="px-2 text-sm font-semibold">Filter and sort</legend>
         <div className="lg:col-span-2">
           <label htmlFor="f-crop" className="block text-sm font-medium">Crop</label>
@@ -118,6 +133,7 @@ export function HarvestManager() {
           <label htmlFor="f-to" className="block text-sm font-medium">To</label>
           <input id="f-to" type="date" value={to} min={from || undefined} onChange={(e) => changeFilter(() => setTo(e.target.value))} className={inputClass} />
         </div>
+        <RecordStatusFilter value={status} onChange={(value) => changeFilter(() => setStatus(value))} />
         <div>
           <label htmlFor="f-sort" className="block text-sm font-medium">Sort</label>
           <select id="f-sort" value={sort} onChange={(e) => changeFilter(() => setSort(e.target.value as HarvestSort))} className={inputClass}>
@@ -141,7 +157,9 @@ export function HarvestManager() {
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {filtered ? (
+          {status === 'archived' ? (
+            <p>No archived harvest records.</p>
+          ) : filtered ? (
             <>
               <p>No harvests match these filters.</p>
               <button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button>
@@ -166,6 +184,7 @@ export function HarvestManager() {
                   <th scope="col" className="p-3">Crop</th>
                   <th scope="col" className="p-3 text-right">Amount</th>
                   <th scope="col" className="p-3">Notes</th>
+                  <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3">Recorded by</th>
                   <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
                 </tr>
@@ -182,11 +201,13 @@ export function HarvestManager() {
                         {r.linkedSalesQuantity > 0 && <span className="block text-xs font-normal text-leaf-900/60">{number.format(r.linkedSalesQuantity)} {r.unit} linked to sales</span>}
                       </td>
                       <td className="max-w-xs p-3 text-leaf-900/80"><span className="line-clamp-2">{r.notes ?? ''}</span></td>
+                      <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3">
                         <div className="flex justify-end gap-2">
-                          {canEdit && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</button>}
-                          {isManager && <button onClick={() => setOpen({ kind: 'delete', record: r })} className={`${secondaryButton} !border-red-700 !text-red-700 hover:!bg-red-50`} aria-label={`Delete ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Delete</button>}
+                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</button>}
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Archive</button>}
+                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Unarchive</button>}
                         </div>
                       </td>
                     </tr>
@@ -209,15 +230,16 @@ export function HarvestManager() {
 
       {open.kind === 'create' && crops.state.status === 'ready' && <HarvestFormDialog crops={crops.state.items} onSaved={saved} onClose={close} />}
       {open.kind === 'edit' && crops.state.status === 'ready' && <HarvestFormDialog record={open.record} crops={crops.state.items} onSaved={saved} onClose={close} />}
-      {open.kind === 'delete' && (
+      {open.kind === 'archive' && (
         <ConfirmDialog
-          title="Delete this harvest record?"
-          message={`${open.record.cropName}, ${number.format(open.record.quantity)} ${open.record.unit}, ${showDate(open.record.harvestDate)}. This cannot be undone.`}
-          confirmLabel="Delete"
+          title={`Archive "${open.record.cropName} harvest of ${showDate(open.record.harvestDate)}"?`}
+          message="It will be hidden from the main list, totals and new reports. You can restore it anytime under Status: Archived."
+          confirmLabel="Archive"
+          destructive={false}
           onClose={close}
           onConfirm={async () => {
-            await apiFetch(`/harvests/${open.record.id}`, { method: 'DELETE' });
-            saved('Harvest record deleted.');
+            await apiFetch(`/harvests/${open.record.id}/archive`, { method: 'PATCH' });
+            saved('Harvest record archived. Find it under Status: Archived.');
           }}
         />
       )}

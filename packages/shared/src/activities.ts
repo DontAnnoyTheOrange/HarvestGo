@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordStatusFilterSchema, recordStatusSchema } from './status.js';
 import { isValidIsoDate, todayInManila } from './farm.js';
 
 // ---------------- Dates and text ----------------
@@ -69,8 +70,6 @@ export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export const updateActivitySchema = activityFields;
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
 
-export const setActivityStatusSchema = z.object({ status: activityStatusSchema });
-
 export const ACTIVITY_SORTS = ['date_desc', 'date_asc'] as const;
 export type ActivitySort = (typeof ACTIVITY_SORTS)[number];
 
@@ -78,9 +77,9 @@ export const listActivitiesQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(20),
   serviceType: serviceTypeSchema.optional(),
-  status: z.enum(['active', 'archived', 'all']).default('active'),
   from: isoDate.optional(),
   to: isoDate.optional(),
+  status: recordStatusFilterSchema,
   sort: z.enum(ACTIVITY_SORTS).default('date_desc'),
 });
 export type ListActivitiesQuery = z.infer<typeof listActivitiesQuery>;
@@ -142,6 +141,7 @@ export type ListIssuesQuery = z.infer<typeof listIssuesQuery>;
 
 export const issueRecordSchema = z.object({
   id: z.string(),
+  status: recordStatusSchema,
   issueDate: z.string(),
   problem: z.string(),
   actionTaken: z.string().nullable(),

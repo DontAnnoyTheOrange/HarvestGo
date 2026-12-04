@@ -6,7 +6,6 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ROLE_LABELS, type Role, type SessionUser } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { useSession } from '@/lib/useSession';
-import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 const UserContext = createContext<SessionUser | null>(null);
 
@@ -31,6 +30,7 @@ const icons = {
   reports: 'M4 20h16M7 20V10M12 20V4M17 20v-7',
   documents: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
   issues: 'M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
+  settings: 'M12 8a4 4 0 100 8 4 4 0 000-8zM19.4 15a1.7 1.7 0 00.3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 00-1.9.3l-.2.1h-3.2l-.1-.2a1.7 1.7 0 00-1.5-1l-.2.1H8l-.1-.2a1.7 1.7 0 00-1.9-.3l-.2.1-1.6-2.8.1-.1a1.7 1.7 0 00.3-1.9l-.1-.2v-3.2l.2-.1a1.7 1.7 0 001-1.5l-.1-.2V7l.2-.1a1.7 1.7 0 00.3-1.9l-.1-.2 2.8-1.6.1.1a1.7 1.7 0 001.9.3l.2-.1h3.2l.1.2a1.7 1.7 0 001.5 1l.2-.1h3.2l.1.2a1.7 1.7 0 001.9.3l.2-.1 1.6 2.8-.1.1a1.7 1.7 0 00-.3 1.9l.1.2v3.2l-.2.1a1.7 1.7 0 00-1 1.5l.1.2z',
 } as const;
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -87,14 +87,12 @@ function menuFor(role: Role): NavGroup[] {
  * On phones and small tablets the sidebar slides in from a menu button.
  * Hiding a menu item is only a courtesy. The server and database decide what is really allowed.
  */
-export function AppShell({ children, requireRole }: { children: ReactNode; requireRole?: Role }) {
+export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { state, reload } = useSession();
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-  const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -124,7 +122,22 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
   }
 
   if (state.status === 'loading' || state.status === 'anonymous') {
-    return <p role="status" className="p-8 text-leaf-900/70">Loading...</p>;
+    return (
+      <div className="min-h-screen md:flex" aria-busy="true">
+        <aside aria-hidden="true" className="hidden h-screen w-64 shrink-0 bg-leaf-900 p-5 md:block">
+          <div className="h-7 w-32 animate-pulse rounded bg-white/15" />
+          <div className="mt-10 space-y-3">
+            {[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="h-10 animate-pulse rounded-lg bg-white/10" />)}
+          </div>
+        </aside>
+        <main aria-hidden="true" className="min-w-0 flex-1 p-6">
+          <div className="mx-auto max-w-7xl">
+            <div className="h-9 w-56 animate-pulse rounded bg-leaf-100" />
+            <div className="mt-6 h-56 animate-pulse rounded-2xl bg-leaf-50" />
+          </div>
+        </main>
+      </div>
+    );
   }
   if (state.status === 'error') {
     return (
@@ -136,7 +149,6 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
   }
 
   const { user } = state;
-  const allowed = !requireRole || user.role === requireRole;
   const isActive = (href: string) => pathname === href || (href !== '/reports' && pathname.startsWith(`${href}/`));
 
   return (
@@ -198,13 +210,15 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
           <div className="border-t border-white/20 p-4">
             <p className="text-sm font-semibold">{user.fullName}</p>
             <p className="text-xs text-white/70">{ROLE_LABELS[user.role]}</p>
-            <button
-              type="button"
-              onClick={() => { setMenuOpen(false); setChangePasswordOpen(true); setAccountNotice(null); }}
-              className="mt-3 w-full rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40"
+            <Link
+              href="/settings"
+              onClick={() => setMenuOpen(false)}
+              aria-current={isActive('/settings') ? 'page' : undefined}
+              className="mt-3 flex w-full items-center gap-3 rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40 aria-[current=page]:bg-soft-green aria-[current=page]:text-leaf-900"
             >
-              Change password
-            </button>
+              <Icon name="settings" />
+              Settings
+            </Link>
             <button
               onClick={() => void logout()} disabled={loggingOut}
               className="mt-2 w-full rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:opacity-60"
@@ -216,26 +230,10 @@ export function AppShell({ children, requireRole }: { children: ReactNode; requi
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 xl:p-8">
           <div className="mx-auto max-w-7xl">
-            {accountNotice && <p role="status" className="mb-4 rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 text-sm font-medium text-leaf-900">{accountNotice}</p>}
-            {allowed ? (
-              children
-            ) : (
-              <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
-                You do not have access to this page.
-              </p>
-            )}
+            {children}
           </div>
         </main>
       </div>
-      {changePasswordOpen && (
-        <ChangePasswordDialog
-          onClose={() => setChangePasswordOpen(false)}
-          onSaved={() => {
-            setChangePasswordOpen(false);
-            setAccountNotice('Your password has been changed.');
-          }}
-        />
-      )}
     </UserContext.Provider>
   );
 }

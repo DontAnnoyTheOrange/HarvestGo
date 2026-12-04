@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   QUARTERS, activeTemplateSchema, currentQuarterInManila, reportListSchema, reportTemplateHistorySchema,
-  type ReportList, type ReportRecord, type ReportTemplateDocument, type ReportTemplateRecord,
+  type ReportList, type ReportRecord, type ReportTemplateDocument, type ReportTemplateRecord, type RecordStatusFilter as RecordStatusFilterValue,
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { QUARTER_LABELS } from '@/lib/format';
@@ -17,6 +17,7 @@ import { Pagination } from './Pagination';
 import { ReportDownloadDialog } from './ReportDownloadDialog';
 import { TemplateEditorDialog } from './TemplateEditorDialog';
 import { DocumentTemplateEditor } from './DocumentTemplateEditor';
+import { RecordStatusFilter } from './RecordStatusFilter';
 
 const PAGE_SIZE = 20;
 const size = (b: number | null) => (b === null ? '' : b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -31,7 +32,7 @@ type Open =
   | { kind: 'none' }
   | { kind: 'generate' }
   | { kind: 'download'; record: ReportRecord }
-  | { kind: 'delete'; record: ReportRecord }
+  | { kind: 'archive'; record: ReportRecord }
   | { kind: 'restore-template'; template: ReportTemplateRecord }
   | { kind: 'template' }
   | { kind: 'document-template'; initial?: ReportTemplateDocument };
@@ -45,6 +46,7 @@ export function ReportManager() {
 
   const [year, setYear] = useState('');
   const [quarter, setQuarter] = useState('');
+  const [status, setStatus] = useState<RecordStatusFilterValue>('active');
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -57,11 +59,11 @@ export function ReportManager() {
   const [historyLoad, setHistoryLoad] = useState<HistoryLoad>({ status: 'loading' });
   const [templateSearch, setTemplateSearch] = useState('');
   const [templateCategory, setTemplateCategory] = useState<'all' | 'mine' | 'official'>('all');
-  const filtered = year !== '' || quarter !== '';
+  const filtered = year !== '' || quarter !== '' || status !== 'active';
 
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), status });
     if (year) params.set('year', year);
     if (quarter) params.set('quarter', quarter);
     apiFetch<unknown>(`/reports?${params}`)
@@ -76,7 +78,7 @@ export function ReportManager() {
         if (!cancelled) setLoad({ status: 'error', message: err instanceof Error ? err.message : 'Could not load reports.' });
       });
     return () => { cancelled = true; };
-  }, [page, year, quarter, reloadKey]);
+  }, [page, year, quarter, status, reloadKey]);
 
   useEffect(() => {
     if (!historyOpen || !isManager) return;
@@ -96,6 +98,17 @@ export function ReportManager() {
   const close = () => setOpen({ kind: 'none' });
   const changeFilter = (apply: () => void) => { apply(); setPage(1); setLoad({ status: 'loading' }); };
   const totalPages = load.status === 'ready' ? Math.max(1, Math.ceil(load.data.total / PAGE_SIZE)) : 1;
+
+  async function unarchive(record: ReportRecord) {
+    setProblem(null);
+    try {
+      await apiFetch(`/reports/${record.id}/unarchive`, { method: 'PATCH' });
+      setNotice('Report restored. Find it under Status: Active.');
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setProblem(err instanceof ApiRequestError ? err.message : 'Could not restore the report. Please try again.');
+    }
+  }
 
   async function setUpOfficial() {
     setSettingUp(true);
@@ -270,7 +283,7 @@ export function ReportManager() {
         </section>
       )}
 
-      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-3">
+      <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-4">
         <legend className="px-2 text-sm font-semibold">Filter</legend>
         <div>
           <label htmlFor="f-year" className="block text-sm font-medium">Year</label>
@@ -286,7 +299,8 @@ export function ReportManager() {
             {QUARTERS.map((q) => <option key={q} value={q}>{QUARTER_LABELS[q]}</option>)}
           </select>
         </div>
-        {filtered && <div className="flex items-end"><button onClick={() => changeFilter(() => { setYear(''); setQuarter(''); })} className={secondaryButton}>Clear filters</button></div>}
+        <RecordStatusFilter value={status} onChange={(value) => changeFilter(() => setStatus(value))} />
+        {filtered && <div className="flex items-end"><button onClick={() => changeFilter(() => { setYear(''); setQuarter(''); setStatus('active'); })} className={secondaryButton}>Clear filters</button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading reports...</p>}
@@ -299,7 +313,7 @@ export function ReportManager() {
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {filtered ? <p>No reports match these filters.</p> : <p>No reports have been made yet.</p>}
+          {status === 'archived' ? <p>No archived reports.</p> : filtered ? <p>No reports match these filters.</p> : <p>No reports have been made yet.</p>}
         </div>
       )}
 
@@ -339,6 +353,7 @@ export function ReportManager() {
                   <th scope="col" className="p-3">Layout</th>
                   <th scope="col" className="p-3 text-right">Photos</th>
                   <th scope="col" className="p-3 text-right">Size</th>
+                  <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -353,10 +368,12 @@ export function ReportManager() {
                       <td className="p-3 text-xs">{r.templateName}<span className="block text-leaf-900/60">version {r.templateVersion}</span></td>
                       <td className="p-3 text-right">{r.photoCount}</td>
                       <td className="whitespace-nowrap p-3 text-right">{size(r.sizeBytes)}</td>
+                      <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">
                         <div className="flex flex-wrap justify-end gap-2">
                           <button onClick={() => setOpen({ kind: 'download', record: r })} className={secondaryButton} aria-label={`Download ${label}`}>Download</button>
-                          {isManager && <button onClick={() => setOpen({ kind: 'delete', record: r })} className={`${secondaryButton} !border-red-700 !text-red-700 hover:!bg-red-50`} aria-label={`Delete ${label}`}>Delete</button>}
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${label}`}>Archive</button>}
+                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${label}`}>Unarchive</button>}
                         </div>
                       </td>
                     </tr>
@@ -381,12 +398,17 @@ export function ReportManager() {
         />
       )}
       {open.kind === 'download' && <ReportDownloadDialog record={open.record} onClose={close} />}
-      {open.kind === 'delete' && (
+      {open.kind === 'archive' && (
         <ConfirmDialog
-          title="Delete this report?"
-          message={`The Q${open.record.periodQuarter} ${open.record.periodYear} report made on ${when(open.record.generatedAt)} will be removed for good, including the stored PDF. Copies you already downloaded are not affected.`}
-          confirmLabel="Delete" onClose={close}
-          onConfirm={async () => { await apiFetch(`/reports/${open.record.id}`, { method: 'DELETE' }); close(); setNotice('Report deleted.'); setReloadKey((k) => k + 1); }}
+          title={`Archive "Q${open.record.periodQuarter} ${open.record.periodYear} report"?`}
+          message="It will be hidden from the main list. The generated PDF remains available to download. Restore it anytime under Status: Archived."
+          confirmLabel="Archive" destructive={false} onClose={close}
+          onConfirm={async () => {
+            await apiFetch(`/reports/${open.record.id}/archive`, { method: 'PATCH' });
+            close();
+            setNotice('Report archived. Find it under Status: Archived.');
+            setReloadKey((k) => k + 1);
+          }}
         />
       )}
       {open.kind === 'restore-template' && (

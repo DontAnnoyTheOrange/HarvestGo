@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import type { CreateIssueInput, IssueList, IssueRecord, ListIssuesQuery, UpdateIssueInput } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
+import { ensureRecordActive, setRecordArchived } from '../utils/archive.js';
 import { assertCropUsable, withDateRange } from '../utils/cropCheck.js';
 import { throwDbError } from '../utils/dbErrors.js';
 import { oneOf, profileEmbed } from '../utils/embeds.js';
 import { HttpError } from '../utils/errors.js';
 
 const SELECT =
-  'id, issue_date, problem, action_taken, recommendation, crop_id, activity_id, created_by, created_at, ' +
-  'crops(name), service_activities(title), profiles(full_name)';
+  'id, issue_date, problem, action_taken, recommendation, crop_id, activity_id, created_by, created_at, archived_at, ' +
+  'crops(name), service_activities(title), profiles!operational_issues_created_by_fkey(full_name)';
 
 const cropName = z.object({ name: z.string() });
 const activityTitle = z.object({ title: z.string() });
@@ -22,6 +23,7 @@ const row = z.object({
   activity_id: z.string().nullable(),
   created_by: z.string(),
   created_at: z.string(),
+  archived_at: z.string().nullable().default(null),
   crops: z.union([cropName, z.array(cropName)]).nullable(),
   service_activities: z.union([activityTitle, z.array(activityTitle)]).nullable(),
   profiles: z.union([profileEmbed, z.array(profileEmbed)]).nullable(),
@@ -31,6 +33,7 @@ function toRecord(raw: unknown): IssueRecord {
   const r = row.parse(raw);
   return {
     id: r.id,
+    status: r.archived_at === null ? 'active' : 'archived',
     issueDate: r.issue_date,
     problem: r.problem,
     actionTaken: r.action_taken,
@@ -100,12 +103,13 @@ export async function createIssue(actor: AuthContext, input: CreateIssueInput): 
 }
 
 export async function updateIssue(actor: AuthContext, id: string, input: UpdateIssueInput): Promise<IssueRecord> {
-  const found = await actor.db.from('operational_issues').select('id, created_by, crop_id').eq('id', id).maybeSingle();
+  const found = await actor.db.from('operational_issues').select('id, created_by, crop_id, archived_at').eq('id', id).maybeSingle();
   if (found.error) throwDbError(found.error, 'Issue');
   if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Issue not found.');
   if (actor.role !== 'general_manager' && found.data.created_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only edit records you entered yourself.');
   }
+  ensureRecordActive(found.data.archived_at, 'Farm concern');
   if (input.cropId && input.cropId !== found.data.crop_id) await assertCropUsable(actor, input.cropId);
 
   const { data, error } = await actor.db
@@ -126,8 +130,10 @@ export async function updateIssue(actor: AuthContext, id: string, input: UpdateI
   return toRecord(data);
 }
 
-export async function deleteIssue(actor: AuthContext, id: string): Promise<void> {
-  const { data, error } = await actor.db.from('operational_issues').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Issue');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Issue not found.');
+export function archiveIssue(actor: AuthContext, id: string): Promise<IssueRecord> {
+  return setRecordArchived(actor, 'operational_issues', id, SELECT, 'Issue', true, toRecord);
+}
+
+export function unarchiveIssue(actor: AuthContext, id: string): Promise<IssueRecord> {
+  return setRecordArchived(actor, 'operational_issues', id, SELECT, 'Issue', false, toRecord);
 }

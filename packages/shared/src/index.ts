@@ -112,6 +112,7 @@ export const managedUserSchema = z.object({
 });
 export type ManagedUser = z.infer<typeof managedUserSchema>;
 
+export * from './status.js';
 export * from './farm.js';
 export * from './finance.js';
 export * from './activities.js';

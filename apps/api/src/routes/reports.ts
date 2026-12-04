@@ -4,7 +4,7 @@ import { generateReportSchema, listReportsQuery, previewReportQuery } from '@har
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
-import { createReportUrl, deleteReport, generateReport, listReports, previewReport } from '../services/reportService.js';
+import { archiveReport, createReportUrl, generateReport, listReports, previewReport, unarchiveReport } from '../services/reportService.js';
 import { sendError } from '../utils/http.js';
 import { parseUuid } from '../utils/ids.js';
 
@@ -39,10 +39,12 @@ export function createReportsRouter() {
     res.json(await createReportUrl(req.auth!, parseUuid(req.params.id, 'Report')));
   });
 
-  // Deleting is for the General Manager only (SRS 1.3.1).
-  router.delete('/:id', requireRole('general_manager'), async (req, res) => {
-    await deleteReport(req.auth!, parseUuid(req.params.id, 'Report'));
-    res.json({ ok: true });
+  router.patch('/:id/archive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await archiveReport(req.auth!, parseUuid(req.params.id, 'Report')) });
+  });
+
+  router.patch('/:id/unarchive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await unarchiveReport(req.auth!, parseUuid(req.params.id, 'Report')) });
   });
 
   return router;

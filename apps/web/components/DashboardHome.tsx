@@ -22,8 +22,8 @@ function Card({ title, children, className = '' }: { title: string; children: Re
   );
 }
 
-function Status<T>({ state, label, children, retry }: { state: ApiState<T>; label: string; children: (data: T) => ReactNode; retry: () => void }) {
-  if (state.status === 'loading') return <p role="status" className="text-sm text-leaf-900/60">Loading...</p>;
+function Status<T>({ state, label, children, retry, loading }: { state: ApiState<T>; label: string; children: (data: T) => ReactNode; retry: () => void; loading?: ReactNode }) {
+  if (state.status === 'loading') return loading ?? <p role="status" className="text-sm text-leaf-900/60">Loading...</p>;
   if (state.status === 'error') {
     return (
       <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
@@ -33,6 +33,22 @@ function Status<T>({ state, label, children, retry }: { state: ApiState<T>; labe
     );
   }
   return <>{children(state.data)}</>;
+}
+
+function DashboardChartsSkeleton() {
+  return (
+    <section aria-label="Quarterly charts" aria-busy="true" className="space-y-4">
+      <span role="status" className="sr-only">Loading dashboard charts</span>
+      <div className="grid items-stretch gap-4 lg:grid-cols-2">
+        {[0, 1].map((item) => (
+          <div key={item} aria-hidden="true" className="h-[18rem] animate-pulse rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="h-4 w-2/5 rounded bg-slate-200" />
+            <div className="mt-4 h-[15rem] rounded-lg bg-slate-100" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 type ChartSeries = { label: string; color: string; values: number[] };
@@ -395,7 +411,7 @@ export function DashboardHome() {
 
       <FarmSupplyAlertsCard state={supplyAlerts.state} retry={supplyAlerts.reload} />
 
-      <Status state={analytics.state} label="dashboard charts" retry={analytics.reload}>
+      <Status state={analytics.state} label="dashboard charts" retry={analytics.reload} loading={<DashboardChartsSkeleton />}>
         {(data) => (
           <section aria-label="Quarterly charts" className="space-y-4">
             <div>

@@ -66,7 +66,7 @@ function toRecord(raw: unknown): ActivityRecord {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function filtered<Q>(query: Q, f: ListActivitiesQuery): Q {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let q: any = withDateRange(query, 'activity_date', f);
+  let q: any = withDateRange(query, 'activity_date', { from: f.from, to: f.to });
   if (f.serviceType) q = q.eq('service_type', f.serviceType);
   if (f.status !== 'all') q = q.eq('status', f.status);
   return q as Q;
@@ -98,11 +98,14 @@ export async function getActivity(actor: AuthContext, id: string): Promise<Activ
 
 /** Staff may only change their own activities (the database enforces this too). */
 async function loadOwned(actor: AuthContext, id: string) {
-  const found = await actor.db.from('service_activities').select('id, created_by').eq('id', id).maybeSingle();
+  const found = await actor.db.from('service_activities').select('id, created_by, status').eq('id', id).maybeSingle();
   if (found.error) throwDbError(found.error, 'Activity');
   if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Activity not found.');
   if (actor.role !== 'general_manager' && found.data.created_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only change activities you entered yourself.');
+  }
+  if (found.data.status === 'archived') {
+    throw new HttpError(409, 'RECORD_ARCHIVED', 'Restore this activity before editing it.');
   }
 }
 
@@ -150,17 +153,27 @@ export async function updateActivity(actor: AuthContext, id: string, input: Upda
   return getActivity(actor, id);
 }
 
-/** Archive = hide from the main list but keep everything (reports still use it). */
-export async function setActivityStatus(actor: AuthContext, id: string, status: ActivityStatus): Promise<ActivityRecord> {
-  await loadOwned(actor, id);
+/** Only a GM can archive an activity; a no-op transition is idempotent. */
+async function setActivityStatus(actor: AuthContext, id: string, status: ActivityStatus): Promise<ActivityRecord> {
+  if (actor.role !== 'general_manager') {
+    throw new HttpError(403, 'FORBIDDEN', 'You do not have permission to archive this activity.');
+  }
+  const current = await getActivity(actor, id);
+  if (current.status === status) return current;
   const { data, error } = await actor.db.from('service_activities').update({ status }).eq('id', id).select('id').maybeSingle();
   if (error) throwDbError(error, 'Activity');
-  if (!data) throw new HttpError(403, 'FORBIDDEN', 'You can only change activities you entered yourself.');
+  if (!data) {
+    const latest = await getActivity(actor, id);
+    if (latest.status === status) return latest;
+    throw new HttpError(403, 'FORBIDDEN', 'You do not have permission to archive this activity.');
+  }
   return getActivity(actor, id);
 }
 
-export async function deleteActivity(actor: AuthContext, id: string): Promise<void> {
-  const { data, error } = await actor.db.from('service_activities').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Activity');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Activity not found.');
+export function archiveActivity(actor: AuthContext, id: string): Promise<ActivityRecord> {
+  return setActivityStatus(actor, id, 'archived');
+}
+
+export function unarchiveActivity(actor: AuthContext, id: string): Promise<ActivityRecord> {
+  return setActivityStatus(actor, id, 'active');
 }

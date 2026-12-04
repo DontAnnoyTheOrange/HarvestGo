@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createExpense, deleteExpense, updateExpense } from './services/expenseService.js';
-import { createSale, updateSale } from './services/saleService.js';
+import { createExpense, updateExpense } from './services/expenseService.js';
+import { createSale, unarchiveSale, updateSale } from './services/saleService.js';
 import { dashboardAnalytics, dashboardLatestRecords, dashboardSummary, dashboardSupplyAlerts } from './services/dashboardService.js';
 
 /** A pretend database call: any chain of .select().eq()... finally resolves to `result`. */
@@ -55,9 +55,8 @@ describe('expenses', () => {
     await expect(updateExpense(actor('administrative_staff', 'u1', db), 'e1', expenseIn)).rejects.toMatchObject({ status: 403 });
     expect(db.from).toHaveBeenCalledTimes(1);
   });
-  it('404 when editing or deleting something that is not there', async () => {
+  it('404 when editing something that is not there', async () => {
     await expect(updateExpense(actor('general_manager', 'gm', fakeDb({ data: null, error: null })), 'e1', expenseIn)).rejects.toMatchObject({ status: 404 });
-    await expect(deleteExpense(actor('general_manager', 'gm', fakeDb({ data: [], error: null })), 'e1')).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -85,12 +84,24 @@ describe('sales', () => {
     expect(rec).toMatchObject({ harvestId, quantity: 2, unit: 'kg' });
   });
   it('lets the Manager edit anyone, and Staff only their own', async () => {
-    const mine = fakeDb({ data: { id: 's1', created_by: 'u1', crop_id: crop }, error: null }, { data: saleRow, error: null });
+    const mine = fakeDb({ data: { id: 's1', created_by: 'u1', crop_id: crop, archived_at: null }, error: null }, { data: saleRow, error: null });
     await expect(updateSale(actor('administrative_staff', 'u1', mine), 's1', saleIn)).resolves.toBeDefined();
-    const theirs = fakeDb({ data: { id: 's1', created_by: 'other', crop_id: crop }, error: null });
+    const theirs = fakeDb({ data: { id: 's1', created_by: 'other', crop_id: crop, archived_at: null }, error: null });
     await expect(updateSale(actor('administrative_staff', 'u1', theirs), 's1', saleIn)).rejects.toMatchObject({ status: 403 });
-    const manager = fakeDb({ data: { id: 's1', created_by: 'other', crop_id: crop }, error: null }, { data: saleRow, error: null });
+    const manager = fakeDb({ data: { id: 's1', created_by: 'other', crop_id: crop, archived_at: null }, error: null }, { data: saleRow, error: null });
     await expect(updateSale(actor('general_manager', 'gm', manager), 's1', saleIn)).resolves.toBeDefined();
+  });
+
+  it('explains when restoring a linked sale would over-link its harvest', async () => {
+    const linked = { ...saleRow, harvest_id: 'h1', sale_type: 'raw', product_name: null, quantity: 5, unit: 'kg', archived_at: '2026-06-10T00:00:00Z' };
+    const db = fakeDb(
+      { data: linked, error: null },
+      { data: null, error: { code: '23514', message: 'LINKED_HARVEST_QUANTITY_EXCEEDED' } },
+    );
+    await expect(unarchiveSale(actor('general_manager', 'gm', db), 's1')).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('does not have enough quantity remaining'),
+    });
   });
 });
 

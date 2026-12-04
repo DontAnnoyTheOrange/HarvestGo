@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { UpdateActivityInput } from '@harvestgo/shared';
-import { createActivity, deleteActivity, setActivityStatus, updateActivity } from './services/activityService.js';
-import { createIssue, deleteIssue, updateIssue } from './services/issueService.js';
+import { archiveActivity, createActivity, updateActivity } from './services/activityService.js';
+import { createIssue, updateIssue } from './services/issueService.js';
 
 /** A pretend database call: any chain of .select().eq()... finally resolves to `result`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,7 +60,7 @@ describe('createActivity', () => {
   });
 });
 
-describe('updateActivity / setActivityStatus / deleteActivity', () => {
+describe('updateActivity / archiveActivity', () => {
   it("stops Staff from changing someone else's activity before saving anything", async () => {
     const db = fakeDb([{ data: { id: actId, created_by: 'other' }, error: null }]);
     await expect(updateActivity(actor('administrative_staff', 'u1', db), actId, input)).rejects.toMatchObject({ status: 403 });
@@ -73,22 +73,27 @@ describe('updateActivity / setActivityStatus / deleteActivity', () => {
   });
 
   it('lets Staff edit their own and the Manager edit anyone', async () => {
-    const mine = fakeDb([{ data: { id: actId, created_by: 'u1' }, error: null }, { data: activityRow, error: null }], { data: actId, error: null });
+    const mine = fakeDb([{ data: { id: actId, created_by: 'u1', status: 'active' }, error: null }, { data: activityRow, error: null }], { data: actId, error: null });
     await expect(updateActivity(actor('administrative_staff', 'u1', mine), actId, input)).resolves.toBeDefined();
-    const manager = fakeDb([{ data: { id: actId, created_by: 'other' }, error: null }, { data: activityRow, error: null }], { data: actId, error: null });
+    const manager = fakeDb([{ data: { id: actId, created_by: 'other', status: 'active' }, error: null }, { data: activityRow, error: null }], { data: actId, error: null });
     await expect(updateActivity(actor('general_manager', 'gm', manager), actId, input)).resolves.toBeDefined();
   });
 
-  it('archives your own activity, and reports 403 if the database rules block it', async () => {
-    const ok = fakeDb([{ data: { id: actId, created_by: 'u1' }, error: null }, { data: { id: actId }, error: null }, { data: { ...activityRow, status: 'archived' }, error: null }]);
-    expect((await setActivityStatus(actor('administrative_staff', 'u1', ok), actId, 'archived')).status).toBe('archived');
-    const blocked = fakeDb([{ data: { id: actId, created_by: 'u1' }, error: null }, { data: null, error: null }]);
-    await expect(setActivityStatus(actor('administrative_staff', 'u1', blocked), actId, 'archived')).rejects.toMatchObject({ status: 403 });
+  it('does not allow editing an archived activity until it is restored', async () => {
+    const db = fakeDb([{ data: { id: actId, created_by: 'u1', status: 'archived' }, error: null }]);
+    await expect(updateActivity(actor('administrative_staff', 'u1', db), actId, input))
+      .rejects.toMatchObject({ status: 409, code: 'RECORD_ARCHIVED' });
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
-  it('delete: 404 if nothing was removed', async () => {
-    await expect(deleteActivity(actor('general_manager', 'gm', fakeDb([{ data: [], error: null }])), actId)).rejects.toMatchObject({ status: 404 });
-    await expect(deleteActivity(actor('general_manager', 'gm', fakeDb([{ data: [{ id: actId }], error: null }])), actId)).resolves.toBeUndefined();
+  it('archives idempotently and refuses non-GM callers', async () => {
+    const alreadyArchived = { ...activityRow, status: 'archived' };
+    const unchanged = fakeDb([{ data: alreadyArchived, error: null }]);
+    await expect(archiveActivity(actor('general_manager', 'gm', unchanged), actId)).resolves.toMatchObject({ status: 'archived' });
+    expect(unchanged.from).toHaveBeenCalledTimes(1);
+    const staffDb = fakeDb([]);
+    await expect(archiveActivity(actor('administrative_staff', 'u1', staffDb), actId)).rejects.toMatchObject({ status: 403 });
+    expect(staffDb.from).not.toHaveBeenCalled();
   });
 });
 
@@ -116,7 +121,4 @@ describe('issues', () => {
     await expect(updateIssue(actor('administrative_staff', 'u1', db), 'i1', issueIn)).rejects.toMatchObject({ status: 403 });
   });
 
-  it('delete: 404 if nothing was removed', async () => {
-    await expect(deleteIssue(actor('general_manager', 'gm', fakeDb([{ data: [], error: null }])), 'i1')).rejects.toMatchObject({ status: 404 });
-  });
 });
