@@ -10,6 +10,7 @@ type FieldErrors = Partial<Record<'email' | 'password', string>>;
 
 export function LoginForm() {
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -40,50 +41,97 @@ export function LoginForm() {
     }
   }
 
-  const inputClass =
-    'mt-1 block w-full rounded-lg border-2 border-leaf-100 bg-white px-3 py-2 text-base focus:border-leaf-600 focus:outline-none focus:ring-2 focus:ring-leaf-600/30 aria-[invalid=true]:border-red-600';
-
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5" aria-describedby={formError ? 'form-error' : undefined}>
+    <form onSubmit={onSubmit} noValidate className="login-form" aria-describedby={formError ? 'form-error' : undefined}>
       {formError && (
-        <p id="form-error" role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900">
+        <p id="form-error" role="alert" className="login-form__error">
           {formError}
         </p>
       )}
 
-      <div>
-        <label htmlFor="email" className="block text-sm font-semibold">
-          Email <span aria-hidden="true" className="text-red-700">*</span>
+      <div className="login-form__field">
+        <label htmlFor="email" className="login-form__label">
+          Email <span aria-hidden="true" className="login-form__required">*</span>
         </label>
-        <input
-          id="email" type="email" autoComplete="username" value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-required="true" aria-invalid={!!fieldErrors.email}
-          aria-describedby={fieldErrors.email ? 'email-error' : undefined}
-          className={inputClass}
-        />
-        {fieldErrors.email && <p id="email-error" className="mt-1 text-sm text-red-700">{fieldErrors.email}</p>}
+        <div className="login-form__input-wrap">
+          <span className="login-form__leading-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke="currentColor" strokeWidth="1.6" /><path d="m4.5 7 7.5 5.5L19.5 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </span>
+          <input
+            id="email" type="email" autoComplete="username" value={email}
+            placeholder="you@domain.com"
+            onChange={(e) => setEmail(e.target.value)}
+            aria-required="true" aria-invalid={!!fieldErrors.email}
+            aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+            className="login-form__input login-form__input--with-icon"
+          />
+        </div>
+        {fieldErrors.email && <p id="email-error" className="login-form__field-error">{fieldErrors.email}</p>}
       </div>
 
-      <div>
-        <label htmlFor="password" className="block text-sm font-semibold">
-          Password <span aria-hidden="true" className="text-red-700">*</span>
+      <div className="login-form__field">
+        <label htmlFor="password" className="login-form__label">
+          Password <span aria-hidden="true" className="login-form__required">*</span>
         </label>
+
+      <div className="login-form__input-wrap">
+        <span className="login-form__leading-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect
+              x="5"
+              y="10"
+              width="14"
+              height="11"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+            <path
+              d="M8 10V7a4 4 0 0 1 8 0v3"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <circle cx="12" cy="15.5" r="1" fill="currentColor" />
+          </svg>
+        </span>
+
         <input
-          id="password" type="password" autoComplete="current-password" value={password}
+          id="password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          value={password}
+          placeholder="Your password"
           onChange={(e) => setPassword(e.target.value)}
-          aria-required="true" aria-invalid={!!fieldErrors.password}
-          aria-describedby={fieldErrors.password ? 'password-error' : undefined}
-          className={inputClass}
+          aria-required="true"
+          aria-invalid={!!fieldErrors.password}
+          aria-describedby={
+            fieldErrors.password ? 'password-error' : undefined
+          }
+          className="login-form__input login-form__input--with-icon login-form__input--with-toggle"
         />
+
+        <button
+          type="button"
+          onClick={() => setShowPassword((s) => !s)}
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          aria-pressed={showPassword}
+          className="login-form__password-toggle"
+        >
+          {/* Keep your existing eye and eye-off SVG icons here */}
+        </button>
+      </div>
+
         {fieldErrors.password && <p id="password-error" className="mt-1 text-sm text-red-700">{fieldErrors.password}</p>}
       </div>
 
       <button
         type="submit" disabled={submitting}
-        className="w-full rounded-lg bg-leaf-700 px-4 py-3 font-semibold text-white hover:bg-leaf-900 focus:outline-none focus:ring-4 focus:ring-leaf-600/40 disabled:opacity-60"
+        className="login-form__submit"
+        aria-busy={submitting}
       >
-        {submitting ? 'Logging in...' : 'Log in'}
+        <span>{submitting ? 'Signing in…' : 'Sign in'}</span>
+        {!submitting && <svg className="login-form__arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
     </form>
   );
