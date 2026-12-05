@@ -78,7 +78,7 @@ export function CropsManager() {
                     <td className="p-3 font-medium">{c.name}</td>
                     <td className="p-3"><span className={c.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>{c.isActive ? 'In use' : 'Switched off'}</span></td>
                     <td className="p-3 text-right">
-                      <button onClick={() => setOpen({ kind: 'edit', crop: c })} className={secondaryButton} aria-label={`Edit ${c.name}`}>Edit</button>
+                      <button onClick={() => setOpen({ kind: 'edit', crop: c })} className={primaryButton} aria-label={`Edit ${c.name}`}>Edit</button>
                     </td>
                   </tr>
                 ))}

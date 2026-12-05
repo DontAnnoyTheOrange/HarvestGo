@@ -85,9 +85,9 @@ export function UsersManager() {
                       {u.isActive ? 'Active' : 'Disabled'}
                     </span>
                   </td>
-                  <td className="p-3">
-                    <div className="flex justify-end gap-2">
-                      <button onClick={() => setOpen({ kind: 'edit', user: u })} className={secondaryButton} aria-label={`Edit ${u.fullName}`}>Edit</button>
+                  <td className="p-3 align-middle">
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                      <button onClick={() => setOpen({ kind: 'edit', user: u })} className={primaryButton} aria-label={`Edit ${u.fullName}`}>Edit</button>
                       <button onClick={() => setOpen({ kind: 'reset', user: u })} className={secondaryButton} aria-label={`Reset password for ${u.fullName}`}>Reset password</button>
                     </div>
                   </td>

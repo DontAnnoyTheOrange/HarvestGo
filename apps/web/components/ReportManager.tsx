@@ -11,7 +11,7 @@ import { QUARTER_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { inputClass, primaryButton, secondaryButton } from './Dialog';
+import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
 import { GenerateReportDialog } from './GenerateReportDialog';
 import { Pagination } from './Pagination';
 import { ReportDownloadDialog } from './ReportDownloadDialog';
@@ -369,10 +369,10 @@ export function ReportManager() {
                       <td className="p-3 text-right">{r.photoCount}</td>
                       <td className="whitespace-nowrap p-3 text-right">{size(r.sizeBytes)}</td>
                       <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
-                      <td className="p-3">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <button onClick={() => setOpen({ kind: 'download', record: r })} className={secondaryButton} aria-label={`Download ${label}`}>Download</button>
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${label}`}>Archive</button>}
+                      <td className="p-3 align-middle">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                          <button onClick={() => setOpen({ kind: 'download', record: r })} className={primaryButton} aria-label={`Download ${label}`}>Download</button>
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive ${label}`}>Archive</button>}
                           {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${label}`}>Unarchive</button>}
                         </div>
                       </td>
@@ -402,7 +402,7 @@ export function ReportManager() {
         <ConfirmDialog
           title={`Archive "Q${open.record.periodQuarter} ${open.record.periodYear} report"?`}
           message="It will be hidden from the main list. The generated PDF remains available to download. Restore it anytime under Status: Archived."
-          confirmLabel="Archive" destructive={false} onClose={close}
+          confirmLabel="Archive" onClose={close}
           onConfirm={async () => {
             await apiFetch(`/reports/${open.record.id}/archive`, { method: 'PATCH' });
             close();

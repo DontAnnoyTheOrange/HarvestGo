@@ -6,7 +6,7 @@ import { apiFetch } from '@/lib/api';
 import { useCrops } from '@/lib/useCrops';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { inputClass, primaryButton, secondaryButton } from './Dialog';
+import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
 import { HarvestFormDialog } from './HarvestFormDialog';
 import { RecordTabs } from './RecordTabs';
 import { RecordStatusFilter } from './RecordStatusFilter';
@@ -203,10 +203,10 @@ export function HarvestManager() {
                       <td className="max-w-xs p-3 text-leaf-900/80"><span className="line-clamp-2">{r.notes ?? ''}</span></td>
                       <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">{r.createdByName}</td>
-                      <td className="p-3">
-                        <div className="flex justify-end gap-2">
-                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</button>}
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Archive</button>}
+                      <td className="p-3 align-middle">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={primaryButton} aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</button>}
+                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Archive</button>}
                           {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Unarchive</button>}
                         </div>
                       </td>
@@ -235,7 +235,6 @@ export function HarvestManager() {
           title={`Archive "${open.record.cropName} harvest of ${showDate(open.record.harvestDate)}"?`}
           message="It will be hidden from the main list, totals and new reports. You can restore it anytime under Status: Archived."
           confirmLabel="Archive"
-          destructive={false}
           onClose={close}
           onConfirm={async () => {
             await apiFetch(`/harvests/${open.record.id}/archive`, { method: 'PATCH' });

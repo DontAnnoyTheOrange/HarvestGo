@@ -17,6 +17,7 @@ import { DocumentReplaceDialog } from './DocumentReplaceDialog';
 import { DocumentViewDialog } from './DocumentViewDialog';
 import { Pagination } from './Pagination';
 import { RecordStatusFilter } from './RecordStatusFilter';
+import { DocumentRowActions } from './DocumentRowActions';
 
 const PAGE_SIZE = 20;
 const SORT_LABELS: Record<DocumentSort, string> = { date_desc: 'Newest first', date_asc: 'Oldest first' };
@@ -167,21 +168,24 @@ export function DocumentManager() {
                   const canEdit = isManager || r.uploadedBy === me.id; // the server enforces this too
                   const label = r.caption || r.originalName;
                   return (
-                    <tr key={r.id} className="border-t border-leaf-100 align-top">
+                    <tr key={r.id} className="border-t border-leaf-100 align-middle">
                       <td className="whitespace-nowrap p-3">{showDate(r.documentDate)}</td>
                       <td className="p-3"><span className="font-medium break-all">{r.originalName}</span><span className="block text-xs text-leaf-900/60">{DOCUMENT_KIND_LABELS[r.kind]}, {size(r.sizeBytes)}</span></td>
                       <td className="max-w-xs p-3">{r.caption ?? ''}</td>
                       <td className="p-3">{r.activityTitle ?? ''}</td>
                       <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3">{r.uploadedByName}</td>
-                      <td className="p-3">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <button onClick={() => setOpen({ kind: 'view', record: r })} className={secondaryButton} aria-label={`View ${label}`}>View</button>
-                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={secondaryButton} aria-label={`Edit details of ${label}`}>Edit</button>}
-                          {canEdit && r.status === 'active' && r.kind === 'photo' && <button onClick={() => setOpen({ kind: 'replace', record: r })} className={secondaryButton} aria-label={`Replace ${label}`}>Replace photo</button>}
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={secondaryButton} aria-label={`Archive ${label}`}>Archive</button>}
-                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${label}`}>Unarchive</button>}
-                        </div>
+                      <td className="p-3 align-middle">
+                        <DocumentRowActions
+                          label={label}
+                          directAction={() => setOpen({ kind: 'view', record: r })}
+                          actions={[
+                            ...(canEdit && r.status === 'active' ? [{ label: 'Edit', icon: 'edit' as const, onSelect: () => setOpen({ kind: 'edit', record: r }) }] : []),
+                            ...(canEdit && r.status === 'active' && r.kind === 'photo' ? [{ label: 'Replace photo', icon: 'replace' as const, onSelect: () => setOpen({ kind: 'replace', record: r }) }] : []),
+                            ...(isManager && r.status === 'active' ? [{ label: 'Archive', icon: 'archive' as const, destructive: true, onSelect: () => setOpen({ kind: 'archive', record: r }) }] : []),
+                            ...(isManager && r.status === 'archived' ? [{ label: 'Unarchive', icon: 'archive' as const, onSelect: () => void unarchive(r) }] : []),
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -201,7 +205,7 @@ export function DocumentManager() {
         <ConfirmDialog
           title={`Archive "${open.record.caption || open.record.originalName}"?`}
           message="It will be hidden from the main list and new report photo selection. The stored file and existing reports remain available. Restore it anytime under Status: Archived."
-          confirmLabel="Archive" destructive={false} onClose={close}
+          confirmLabel="Archive" onClose={close}
           onConfirm={async () => { await apiFetch(`/documents/${open.record.id}/archive`, { method: 'PATCH' }); saved('Document archived. Find it under Status: Archived.'); }}
         />
       )}

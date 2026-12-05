@@ -28,7 +28,7 @@ function Status<T>({ state, label, children, retry, loading }: { state: ApiState
     return (
       <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
         <p>Could not load {label}. Please try again.</p>
-        <button onClick={retry} className="rounded-lg border border-red-700 bg-white px-3 py-1.5 font-semibold text-red-800 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-700">Retry</button>
+        <button onClick={retry} className={secondaryButton}>Retry</button>
       </div>
     );
   }
@@ -213,7 +213,7 @@ function LatestRecords({ data, retry }: { data: DashboardLatestRecords; retry: (
           {failedSections.map(([source, message]) => (
             <div key={source} role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
               <span>{message}</span>
-              <button onClick={retry} className="rounded-md border border-red-700 bg-white px-3 py-1 font-semibold text-red-800 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-700">Retry</button>
+              <button onClick={retry} className={secondaryButton}>Retry</button>
             </div>
           ))}
         </div>
@@ -248,7 +248,7 @@ function FarmSupplyAlertsCard({
       ) : state.status === 'error' ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm text-red-800">
           <p>Could not load farm supply alerts. Check your connection and try again.</p>
-          <button onClick={retry} className="rounded-lg border border-red-700 bg-white px-3 py-1.5 font-semibold text-red-800 hover:bg-red-100">Retry</button>
+          <button onClick={retry} className={secondaryButton}>Retry</button>
         </div>
       ) : state.data.supplies.length === 0 ? (
         <p className="text-sm text-slate-600">No supplies are at or below their configured low-stock threshold.</p>

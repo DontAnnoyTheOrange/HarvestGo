@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROLE_LABELS, type Role, type SessionUser } from '@harvestgo/shared';
@@ -30,7 +31,7 @@ const icons = {
   reports: 'M4 20h16M7 20V10M12 20V4M17 20v-7',
   documents: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
   issues: 'M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
-  settings: 'M12 8a4 4 0 100 8 4 4 0 000-8zM19.4 15a1.7 1.7 0 00.3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 00-1.9.3l-.2.1h-3.2l-.1-.2a1.7 1.7 0 00-1.5-1l-.2.1H8l-.1-.2a1.7 1.7 0 00-1.9-.3l-.2.1-1.6-2.8.1-.1a1.7 1.7 0 00.3-1.9l-.1-.2v-3.2l.2-.1a1.7 1.7 0 001-1.5l-.1-.2V7l.2-.1a1.7 1.7 0 00.3-1.9l-.1-.2 2.8-1.6.1.1a1.7 1.7 0 001.9.3l.2-.1h3.2l.1.2a1.7 1.7 0 001.5 1l.2-.1h3.2l.1.2a1.7 1.7 0 001.9.3l.2-.1 1.6 2.8-.1.1a1.7 1.7 0 00-.3 1.9l.1.2v3.2l-.2.1a1.7 1.7 0 00-1 1.5l.1.2z',
+  logout: 'M10 17l5-5-5-5M15 12H3m9-8h7a2 2 0 012 2v12a2 2 0 01-2 2h-7',
 } as const;
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -94,6 +95,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuWasOpen = useRef(false);
 
   useEffect(() => {
     if (state.status === 'anonymous') router.replace('/login');
@@ -104,8 +107,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Esc closes the menu, and focus moves into it when it opens.
   useEffect(() => {
+    if (menuOpen) closeRef.current?.focus();
+    else if (menuWasOpen.current) menuButtonRef.current?.focus();
+    menuWasOpen.current = menuOpen;
     if (!menuOpen) return;
-    closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -124,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (state.status === 'loading' || state.status === 'anonymous') {
     return (
       <div className="min-h-screen md:flex" aria-busy="true">
-        <aside aria-hidden="true" className="hidden h-screen w-64 shrink-0 bg-leaf-900 p-5 md:block">
+        <aside aria-hidden="true" className="hidden h-screen w-64 shrink-0 bg-[#165B37] p-5 md:block">
           <div className="h-7 w-32 animate-pulse rounded bg-white/15" />
           <div className="mt-10 space-y-3">
             {[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="h-10 animate-pulse rounded-lg bg-white/10" />)}
@@ -155,12 +160,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <UserContext.Provider value={user}>
       <div className="min-h-screen md:flex">
         {/* Top bar: phones and small tablets only */}
-        <header className="sticky top-0 z-20 flex items-center justify-between bg-leaf-900 px-4 py-3 text-white md:hidden">
+        <header className="sticky top-0 z-20 flex items-center justify-between bg-[#124A2D] px-4 py-3 text-white md:hidden">
           <span className="flex items-center gap-2 text-lg font-bold"><Icon name="harvest" /> HarvestGo</span>
           <button
+            ref={menuButtonRef}
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu" aria-expanded={menuOpen} aria-controls="sidebar"
-            className="rounded-lg border-2 border-white/70 px-3 py-1 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-white/40"
+            className="min-h-10 rounded-lg bg-white/10 px-3 text-sm font-semibold transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40"
           >
             Menu
           </button>
@@ -171,31 +177,31 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* The vertical sidebar */}
         <aside
           id="sidebar"
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-leaf-900 text-white shadow-xl transition-transform duration-200 md:sticky md:inset-y-auto md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#165B37] text-white transition-transform duration-200 md:sticky md:inset-y-auto md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible ${
             menuOpen ? 'translate-x-0' : '-translate-x-full invisible'
           }`}
         >
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-[#124A2D] px-5 py-5">
             <span className="flex items-center gap-2 text-xl font-bold tracking-tight"><Icon name="harvest" /> HarvestGo</span>
             <button
               ref={closeRef} onClick={() => setMenuOpen(false)} aria-label="Close menu"
-              className="rounded-lg border-2 border-white/70 px-2 py-0.5 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-white/40 md:hidden"
+              className="min-h-10 rounded-lg bg-white/10 px-3 text-sm font-semibold transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 md:hidden"
             >
               Close
             </button>
           </div>
 
-          <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-5 pb-4">
+          <nav aria-label="Main" className="sidebar-nav-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5 pb-4">
             {menuFor(user.role).map((group, i) => (
               <div key={group.label ?? `group-${i}`}>
-                {group.label && <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">{group.label}</p>}
+                {group.label && <p className="mb-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#A7C8B3]">{group.label}</p>}
                 <ul className="space-y-1">
                   {group.items.map((item) => (
                     <li key={item.href}>
                       <Link
                         href={item.href}
                         aria-current={isActive(item.href) ? 'page' : undefined}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 aria-[current=page]:bg-soft-green aria-[current=page]:font-semibold aria-[current=page]:text-leaf-900"
+                        className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 aria-[current=page]:bg-[#D1FAE5] aria-[current=page]:font-semibold aria-[current=page]:text-[#14532D]"
                       >
                         <Icon name={item.icon} />
                         {item.label}
@@ -207,24 +213,30 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="border-t border-white/20 p-4">
-            <p className="text-sm font-semibold">{user.fullName}</p>
-            <p className="text-xs text-white/70">{ROLE_LABELS[user.role]}</p>
-            <Link
-              href="/settings"
-              onClick={() => setMenuOpen(false)}
-              aria-current={isActive('/settings') ? 'page' : undefined}
-              className="mt-3 flex w-full items-center gap-3 rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40 aria-[current=page]:bg-soft-green aria-[current=page]:text-leaf-900"
-            >
-              <Icon name="settings" />
-              Settings
-            </Link>
-            <button
-              onClick={() => void logout()} disabled={loggingOut}
-              className="mt-2 w-full rounded-lg border-2 border-white/70 px-3 py-2 text-sm font-semibold hover:bg-white/10 focus:outline-none focus:ring-4 focus:ring-white/40 disabled:opacity-60"
-            >
-              {loggingOut ? 'Logging out...' : 'Log out'}
-            </button>
+          <div aria-label="User account" className="flex shrink-0 flex-col gap-3 border-t border-white/15 p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 text-white"><Icon name="users" /></span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
+                <p className="truncate text-xs text-white/70">{ROLE_LABELS[user.role]}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/settings"
+                onClick={() => setMenuOpen(false)}
+                aria-current={isActive('/settings') ? 'page' : undefined}
+                className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white/10 px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 aria-[current=page]:bg-[#D1FAE5] aria-[current=page]:text-[#14532D]"
+              >
+                <Image src="/settings-gear-white.png" alt="" aria-hidden width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />Settings
+              </Link>
+              <button
+                onClick={() => void logout()} disabled={loggingOut}
+                className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white/10 px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Icon name="logout" />{loggingOut ? 'Logging out...' : 'Log out'}
+              </button>
+            </div>
           </div>
         </aside>
 
