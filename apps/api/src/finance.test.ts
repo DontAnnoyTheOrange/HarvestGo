@@ -4,8 +4,8 @@ import { ACCESS_COOKIE, CSRF_HEADER, CSRF_VALUE } from '@harvestgo/shared';
 
 const fake = vi.hoisted(() => ({
   resolveSession: vi.fn(),
-  listExpenses: vi.fn(), createExpense: vi.fn(), updateExpense: vi.fn(), deleteExpense: vi.fn(),
-  listSales: vi.fn(), createSale: vi.fn(), updateSale: vi.fn(), deleteSale: vi.fn(),
+  listExpenses: vi.fn(), createExpense: vi.fn(), updateExpense: vi.fn(), archiveExpense: vi.fn(), unarchiveExpense: vi.fn(),
+  listSales: vi.fn(), createSale: vi.fn(), updateSale: vi.fn(), archiveSale: vi.fn(), unarchiveSale: vi.fn(),
   dashboardSummary: vi.fn(),
   dashboardAnalytics: vi.fn(),
   dashboardLatestRecords: vi.fn(),
@@ -14,10 +14,12 @@ vi.mock('./services/authService.js', () => ({
   signIn: vi.fn(), resolveSession: fake.resolveSession, resolveAfterLogin: fake.resolveSession, refreshSession: vi.fn(),
 }));
 vi.mock('./services/expenseService.js', () => ({
-  listExpenses: fake.listExpenses, createExpense: fake.createExpense, updateExpense: fake.updateExpense, deleteExpense: fake.deleteExpense,
+  listExpenses: fake.listExpenses, createExpense: fake.createExpense, updateExpense: fake.updateExpense,
+  archiveExpense: fake.archiveExpense, unarchiveExpense: fake.unarchiveExpense,
 }));
 vi.mock('./services/saleService.js', () => ({
-  listSales: fake.listSales, createSale: fake.createSale, updateSale: fake.updateSale, deleteSale: fake.deleteSale,
+  listSales: fake.listSales, createSale: fake.createSale, updateSale: fake.updateSale,
+  archiveSale: fake.archiveSale, unarchiveSale: fake.unarchiveSale,
 }));
 vi.mock('./services/dashboardService.js', () => ({
   dashboardSummary: fake.dashboardSummary,
@@ -49,9 +51,9 @@ describe('logged-out visitors', () => {
 });
 
 describe.each([
-  ['expenses', '/api/v1/expenses', expense, 'createExpense', 'updateExpense', 'deleteExpense', 'listExpenses'],
-  ['sales', '/api/v1/sales', sale, 'createSale', 'updateSale', 'deleteSale', 'listSales'],
-] as const)('%s', (_name, url, good, create, update, del, list) => {
+  ['expenses', '/api/v1/expenses', expense, 'createExpense', 'updateExpense', 'archiveExpense', 'unarchiveExpense', 'listExpenses'],
+  ['sales', '/api/v1/sales', sale, 'createSale', 'updateSale', 'archiveSale', 'unarchiveSale', 'listSales'],
+] as const)('%s', (_name, url, good, create, update, archive, unarchive, list) => {
   describe('Administrative Staff', () => {
     beforeEach(() => fake.resolveSession.mockResolvedValue(staff));
 
@@ -64,9 +66,12 @@ describe.each([
       expect((await as(app().put(`${url}/${recId}`).send(good))).status).toBe(200);
     });
 
-    it('cannot DELETE (403), and the delete code never runs', async () => {
-      expect((await as(app().delete(`${url}/${recId}`))).status).toBe(403);
-      expect(fake[del]).not.toHaveBeenCalled();
+    it('cannot archive or unarchive, and permanent deletion is not routed', async () => {
+      expect((await as(app().patch(`${url}/${recId}/archive`))).status).toBe(403);
+      expect((await as(app().patch(`${url}/${recId}/unarchive`))).status).toBe(403);
+      expect((await as(app().delete(`${url}/${recId}`))).status).toBe(404);
+      expect(fake[archive]).not.toHaveBeenCalled();
+      expect(fake[unarchive]).not.toHaveBeenCalled();
     });
 
     it('cannot save as somebody else', async () => {
@@ -91,12 +96,23 @@ describe.each([
   });
 
   describe('General Manager', () => {
-    it('can delete, and a missing record is a clean 404', async () => {
+    it('can archive and restore, and a missing record is a clean 404', async () => {
       fake.resolveSession.mockResolvedValue(gm);
-      fake[del].mockResolvedValue(undefined);
-      expect((await as(app().delete(`${url}/${recId}`))).status).toBe(200);
-      fake[del].mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Not found.'));
+      fake[archive].mockResolvedValue({ id: recId, status: 'archived' });
+      expect((await as(app().patch(`${url}/${recId}/archive`))).status).toBe(200);
+      fake[unarchive].mockResolvedValue({ id: recId, status: 'active' });
+      expect((await as(app().patch(`${url}/${recId}/unarchive`))).status).toBe(200);
+      fake[archive].mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Not found.'));
+      expect((await as(app().patch(`${url}/${recId}/archive`))).status).toBe(404);
       expect((await as(app().delete(`${url}/${recId}`))).status).toBe(404);
+    });
+
+    it('accepts the archived status filter and rejects unsupported values', async () => {
+      fake.resolveSession.mockResolvedValue(staff);
+      fake[list].mockResolvedValue({ records: [], total: 0, page: 1, pageSize: 20 });
+      await as(app().get(`${url}?status=archived`));
+      expect(fake[list]).toHaveBeenCalledWith(staff, expect.objectContaining({ status: 'archived' }));
+      expect((await as(app().get(`${url}?status=deleted`))).status).toBe(400);
     });
   });
 });

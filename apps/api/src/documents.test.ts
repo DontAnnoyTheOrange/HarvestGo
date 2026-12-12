@@ -5,7 +5,7 @@ import { ACCESS_COOKIE, CSRF_HEADER, CSRF_VALUE } from '@harvestgo/shared';
 const fake = vi.hoisted(() => ({
   resolveSession: vi.fn(),
   listDocuments: vi.fn(), uploadDocument: vi.fn(), updateDocument: vi.fn(), replaceDocumentPhoto: vi.fn(),
-  createDocumentUrl: vi.fn(), deleteDocument: vi.fn(),
+  createDocumentUrl: vi.fn(), archiveDocument: vi.fn(), unarchiveDocument: vi.fn(),
 }));
 vi.mock('./services/authService.js', () => ({
   signIn: vi.fn(), resolveSession: fake.resolveSession, resolveAfterLogin: fake.resolveSession, refreshSession: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock('./services/authService.js', () => ({
 vi.mock('./services/documentService.js', () => ({
   listDocuments: fake.listDocuments, uploadDocument: fake.uploadDocument, updateDocument: fake.updateDocument,
   replaceDocumentPhoto: fake.replaceDocumentPhoto,
-  createDocumentUrl: fake.createDocumentUrl, deleteDocument: fake.deleteDocument,
+  createDocumentUrl: fake.createDocumentUrl, archiveDocument: fake.archiveDocument, unarchiveDocument: fake.unarchiveDocument,
 }));
 
 import { createApp } from './app.js';
@@ -76,9 +76,12 @@ describe('Administrative Staff', () => {
     expect(fake.replaceDocumentPhoto).not.toHaveBeenCalled();
   });
 
-  it('cannot DELETE (403) and the delete code never runs', async () => {
-    expect((await as(app().delete(`/api/v1/documents/${recId}`))).status).toBe(403);
-    expect(fake.deleteDocument).not.toHaveBeenCalled();
+  it('cannot archive or unarchive, and permanent deletion is not routed', async () => {
+    expect((await as(app().patch(`/api/v1/documents/${recId}/archive`))).status).toBe(403);
+    expect((await as(app().patch(`/api/v1/documents/${recId}/unarchive`))).status).toBe(403);
+    expect((await as(app().delete(`/api/v1/documents/${recId}`))).status).toBe(404);
+    expect(fake.archiveDocument).not.toHaveBeenCalled();
+    expect(fake.unarchiveDocument).not.toHaveBeenCalled();
   });
 
   it('cannot say who uploaded the file', async () => {
@@ -152,11 +155,14 @@ describe('Administrative Staff', () => {
 });
 
 describe('General Manager', () => {
-  it('can delete, and a missing file is a clean 404', async () => {
+  it('can archive and restore, and a missing file is a clean 404', async () => {
     fake.resolveSession.mockResolvedValue(gm);
-    fake.deleteDocument.mockResolvedValue(undefined);
-    expect((await as(app().delete(`/api/v1/documents/${recId}`))).status).toBe(200);
-    fake.deleteDocument.mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Document not found.'));
+    fake.archiveDocument.mockResolvedValue({ id: recId, status: 'archived' });
+    expect((await as(app().patch(`/api/v1/documents/${recId}/archive`))).status).toBe(200);
+    fake.unarchiveDocument.mockResolvedValue({ id: recId, status: 'active' });
+    expect((await as(app().patch(`/api/v1/documents/${recId}/unarchive`))).status).toBe(200);
+    fake.archiveDocument.mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Document not found.'));
+    expect((await as(app().patch(`/api/v1/documents/${recId}/archive`))).status).toBe(404);
     expect((await as(app().delete(`/api/v1/documents/${recId}`))).status).toBe(404);
   });
 });

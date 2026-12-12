@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordStatusFilterSchema, recordStatusSchema } from './status.js';
 
 // ---------------- Dates ----------------
 
@@ -152,12 +153,14 @@ export const listHarvestsQuery = z.object({
   cropId: z.uuid().optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
+  status: recordStatusFilterSchema,
   sort: z.enum(HARVEST_SORTS).default('date_desc'),
 });
 export type ListHarvestsQuery = z.infer<typeof listHarvestsQuery>;
 
 export const harvestRecordSchema = z.object({
   id: z.string(),
+  status: recordStatusSchema,
   cropId: z.string(),
   linkedSalesQuantity: z.number().default(0),
   cropName: z.string(),

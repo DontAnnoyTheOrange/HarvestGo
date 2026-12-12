@@ -7,7 +7,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
 import {
-  createDocumentUrl, deleteDocument, listDocuments, replaceDocumentPhoto, updateDocument, uploadDocument,
+  archiveDocument, createDocumentUrl, listDocuments, replaceDocumentPhoto, unarchiveDocument, updateDocument, uploadDocument,
 } from '../services/documentService.js';
 import { HttpError } from '../utils/errors.js';
 import { sendError } from '../utils/http.js';
@@ -73,10 +73,12 @@ export function createDocumentsRouter() {
     res.json({ record: await updateDocument(req.auth!, parseUuid(req.params.id, 'Document'), req.body) });
   });
 
-  // Deleting is for the General Manager only (SRS 1.3.1).
-  router.delete('/:id', requireRole('general_manager'), async (req, res) => {
-    await deleteDocument(req.auth!, parseUuid(req.params.id, 'Document'));
-    res.json({ ok: true });
+  router.patch('/:id/archive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await archiveDocument(req.auth!, parseUuid(req.params.id, 'Document')) });
+  });
+
+  router.patch('/:id/unarchive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await unarchiveDocument(req.auth!, parseUuid(req.params.id, 'Document')) });
   });
 
   return router;

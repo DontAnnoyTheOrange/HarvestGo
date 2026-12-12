@@ -74,53 +74,53 @@ export function LoginForm() {
           Password <span aria-hidden="true" className="login-form__required">*</span>
         </label>
 
-      <div className="login-form__input-wrap">
-        <span className="login-form__leading-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <rect
-              x="5"
-              y="10"
-              width="14"
-              height="11"
-              rx="2"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            />
-            <path
-              d="M8 10V7a4 4 0 0 1 8 0v3"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            <circle cx="12" cy="15.5" r="1" fill="currentColor" />
-          </svg>
-        </span>
+        <div className="login-form__input-wrap">
+          <span className="login-form__leading-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect
+                x="5"
+                y="10"
+                width="14"
+                height="11"
+                rx="2"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+              <path
+                d="M8 10V7a4 4 0 0 1 8 0v3"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <circle cx="12" cy="15.5" r="1" fill="currentColor" />
+            </svg>
+          </span>
 
-        <input
-          id="password"
-          type={showPassword ? 'text' : 'password'}
-          autoComplete="current-password"
-          value={password}
-          placeholder="Your password"
-          onChange={(e) => setPassword(e.target.value)}
-          aria-required="true"
-          aria-invalid={!!fieldErrors.password}
-          aria-describedby={
-            fieldErrors.password ? 'password-error' : undefined
-          }
-          className="login-form__input login-form__input--with-icon login-form__input--with-toggle"
-        />
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password}
+            placeholder="Your password"
+            onChange={(e) => setPassword(e.target.value)}
+            aria-required="true"
+            aria-invalid={!!fieldErrors.password}
+            aria-describedby={
+              fieldErrors.password ? 'password-error' : undefined
+            }
+            className="login-form__input login-form__input--with-icon login-form__input--with-toggle"
+          />
 
-        <button
-          type="button"
-          onClick={() => setShowPassword((s) => !s)}
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-          aria-pressed={showPassword}
-          className="login-form__password-toggle"
-        >
-          {/* Keep your existing eye and eye-off SVG icons here */}
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setShowPassword((s) => !s)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            className="login-form__password-toggle"
+          >
+            {/* Keep your existing eye and eye-off SVG icons here */}
+          </button>
+        </div>
 
         {fieldErrors.password && <p id="password-error" className="mt-1 text-sm text-red-700">{fieldErrors.password}</p>}
       </div>

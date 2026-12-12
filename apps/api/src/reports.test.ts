@@ -4,7 +4,8 @@ import { ACCESS_COOKIE, CSRF_HEADER, CSRF_VALUE } from '@harvestgo/shared';
 
 const fake = vi.hoisted(() => ({
   resolveSession: vi.fn(),
-  previewReport: vi.fn(), previewTemplatePdf: vi.fn(), listReports: vi.fn(), generateReport: vi.fn(), createReportUrl: vi.fn(), deleteReport: vi.fn(),
+  previewReport: vi.fn(), previewTemplatePdf: vi.fn(), listReports: vi.fn(), generateReport: vi.fn(), createReportUrl: vi.fn(),
+  archiveReport: vi.fn(), unarchiveReport: vi.fn(),
   getActiveTemplate: vi.fn(), installOfficialTemplate: vi.fn(), saveTemplateConfig: vi.fn(),
   getTemplateHistory: vi.fn(), restoreTemplateVersion: vi.fn(),
   getTemplateDraft: vi.fn(), saveTemplateDraft: vi.fn(), deleteTemplateDraft: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock('./services/authService.js', () => ({
 }));
 vi.mock('./services/reportService.js', () => ({
   previewReport: fake.previewReport, previewTemplatePdf: fake.previewTemplatePdf, listReports: fake.listReports, generateReport: fake.generateReport,
-  createReportUrl: fake.createReportUrl, deleteReport: fake.deleteReport,
+  createReportUrl: fake.createReportUrl, archiveReport: fake.archiveReport, unarchiveReport: fake.unarchiveReport,
 }));
 vi.mock('./services/templateService.js', () => ({
   getActiveTemplate: fake.getActiveTemplate, installOfficialTemplate: fake.installOfficialTemplate, saveTemplateConfig: fake.saveTemplateConfig,
@@ -65,9 +66,12 @@ describe('Administrative Staff', () => {
     expect((await as(app().get('/api/v1/report-templates/active'))).status).toBe(200);
   });
 
-  it('cannot DELETE a report (403) and the delete code never runs', async () => {
-    expect((await as(app().delete(`/api/v1/reports/${recId}`))).status).toBe(403);
-    expect(fake.deleteReport).not.toHaveBeenCalled();
+  it('cannot archive or unarchive, and permanent deletion is not routed', async () => {
+    expect((await as(app().patch(`/api/v1/reports/${recId}/archive`))).status).toBe(403);
+    expect((await as(app().patch(`/api/v1/reports/${recId}/unarchive`))).status).toBe(403);
+    expect((await as(app().delete(`/api/v1/reports/${recId}`))).status).toBe(404);
+    expect(fake.archiveReport).not.toHaveBeenCalled();
+    expect(fake.unarchiveReport).not.toHaveBeenCalled();
   });
 
   it('cannot set up the template (403) and nothing is installed', async () => {
@@ -251,10 +255,13 @@ describe('General Manager', () => {
     }));
   });
 
-  it('can delete a report, and a missing one is a clean 404', async () => {
-    fake.deleteReport.mockResolvedValue(undefined);
-    expect((await as(app().delete(`/api/v1/reports/${recId}`))).status).toBe(200);
-    fake.deleteReport.mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Report not found.'));
+  it('can archive and restore a report, and a missing one is a clean 404', async () => {
+    fake.archiveReport.mockResolvedValue({ id: recId, status: 'archived' });
+    expect((await as(app().patch(`/api/v1/reports/${recId}/archive`))).status).toBe(200);
+    fake.unarchiveReport.mockResolvedValue({ id: recId, status: 'active' });
+    expect((await as(app().patch(`/api/v1/reports/${recId}/unarchive`))).status).toBe(200);
+    fake.archiveReport.mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Report not found.'));
+    expect((await as(app().patch(`/api/v1/reports/${recId}/archive`))).status).toBe(404);
     expect((await as(app().delete(`/api/v1/reports/${recId}`))).status).toBe(404);
   });
 });

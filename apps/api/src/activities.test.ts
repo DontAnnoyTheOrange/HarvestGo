@@ -4,8 +4,8 @@ import { ACCESS_COOKIE, CSRF_HEADER, CSRF_VALUE } from '@harvestgo/shared';
 
 const fake = vi.hoisted(() => ({
   resolveSession: vi.fn(),
-  listActivities: vi.fn(), getActivity: vi.fn(), createActivity: vi.fn(), updateActivity: vi.fn(), setActivityStatus: vi.fn(), deleteActivity: vi.fn(),
-  listIssues: vi.fn(), createIssue: vi.fn(), updateIssue: vi.fn(), deleteIssue: vi.fn(),
+  listActivities: vi.fn(), getActivity: vi.fn(), createActivity: vi.fn(), updateActivity: vi.fn(), archiveActivity: vi.fn(), unarchiveActivity: vi.fn(),
+  listIssues: vi.fn(), createIssue: vi.fn(), updateIssue: vi.fn(), archiveIssue: vi.fn(), unarchiveIssue: vi.fn(),
   listParticipantTypes: vi.fn(),
 }));
 vi.mock('./services/authService.js', () => ({
@@ -13,10 +13,10 @@ vi.mock('./services/authService.js', () => ({
 }));
 vi.mock('./services/activityService.js', () => ({
   listActivities: fake.listActivities, getActivity: fake.getActivity, createActivity: fake.createActivity,
-  updateActivity: fake.updateActivity, setActivityStatus: fake.setActivityStatus, deleteActivity: fake.deleteActivity,
+  updateActivity: fake.updateActivity, archiveActivity: fake.archiveActivity, unarchiveActivity: fake.unarchiveActivity,
 }));
 vi.mock('./services/issueService.js', () => ({
-  listIssues: fake.listIssues, createIssue: fake.createIssue, updateIssue: fake.updateIssue, deleteIssue: fake.deleteIssue,
+  listIssues: fake.listIssues, createIssue: fake.createIssue, updateIssue: fake.updateIssue, archiveIssue: fake.archiveIssue, unarchiveIssue: fake.unarchiveIssue,
 }));
 vi.mock('./services/participantTypeService.js', () => ({ listParticipantTypes: fake.listParticipantTypes }));
 
@@ -57,9 +57,9 @@ describe('participant types', () => {
 });
 
 describe.each([
-  ['activities', '/api/v1/activities', activity, 'createActivity', 'updateActivity', 'deleteActivity', 'listActivities'],
-  ['issues', '/api/v1/issues', issue, 'createIssue', 'updateIssue', 'deleteIssue', 'listIssues'],
-] as const)('%s', (_name, url, good, create, update, del, list) => {
+  ['activities', '/api/v1/activities', activity, 'createActivity', 'updateActivity', 'archiveActivity', 'unarchiveActivity', 'listActivities'],
+  ['issues', '/api/v1/issues', issue, 'createIssue', 'updateIssue', 'archiveIssue', 'unarchiveIssue', 'listIssues'],
+] as const)('%s', (_name, url, good, create, update, archive, unarchive, list) => {
   describe('Administrative Staff', () => {
     beforeEach(() => fake.resolveSession.mockResolvedValue(staff));
 
@@ -72,9 +72,12 @@ describe.each([
       expect((await as(app().put(`${url}/${recId}`).send(good))).status).toBe(200);
     });
 
-    it('cannot DELETE (403) and the delete code never runs', async () => {
-      expect((await as(app().delete(`${url}/${recId}`))).status).toBe(403);
-      expect(fake[del]).not.toHaveBeenCalled();
+    it('cannot archive or unarchive, and permanent deletion is not routed', async () => {
+      expect((await as(app().patch(`${url}/${recId}/archive`))).status).toBe(403);
+      expect((await as(app().patch(`${url}/${recId}/unarchive`))).status).toBe(403);
+      expect((await as(app().delete(`${url}/${recId}`))).status).toBe(404);
+      expect(fake[archive]).not.toHaveBeenCalled();
+      expect(fake[unarchive]).not.toHaveBeenCalled();
     });
 
     it('cannot save as somebody else', async () => {
@@ -99,11 +102,14 @@ describe.each([
   });
 
   describe('General Manager', () => {
-    it('can delete, and a missing record is a clean 404', async () => {
+    it('can archive and restore, and a missing record is a clean 404', async () => {
       fake.resolveSession.mockResolvedValue(gm);
-      fake[del].mockResolvedValue(undefined);
-      expect((await as(app().delete(`${url}/${recId}`))).status).toBe(200);
-      fake[del].mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Not found.'));
+      fake[archive].mockResolvedValue({ id: recId, status: 'archived' });
+      expect((await as(app().patch(`${url}/${recId}/archive`))).status).toBe(200);
+      fake[unarchive].mockResolvedValue({ id: recId, status: 'active' });
+      expect((await as(app().patch(`${url}/${recId}/unarchive`))).status).toBe(200);
+      fake[archive].mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Not found.'));
+      expect((await as(app().patch(`${url}/${recId}/archive`))).status).toBe(404);
       expect((await as(app().delete(`${url}/${recId}`))).status).toBe(404);
     });
   });
@@ -129,11 +135,9 @@ describe('activity-specific checks', () => {
     expect(fake.createActivity.mock.calls[0]?.[1].attendance[0]).toEqual({ participantTypeId: 1, male: 1, female: 1 });
   });
 
-  it('archives and unarchives, and refuses a made-up status', async () => {
-    fake.setActivityStatus.mockResolvedValue({ id: recId });
-    expect((await as(app().patch(`/api/v1/activities/${recId}/status`).send({ status: 'archived' }))).status).toBe(200);
-    expect(fake.setActivityStatus).toHaveBeenCalledWith(staff, recId, 'archived');
-    expect((await as(app().patch(`/api/v1/activities/${recId}/status`).send({ status: 'deleted' }))).status).toBe(400);
+  it('rejects invalid status filters', async () => {
+    expect((await as(app().get('/api/v1/activities?status=deleted'))).status).toBe(400);
+    expect(fake.listActivities).not.toHaveBeenCalled();
   });
 
   it('passes "not yours" through as 403', async () => {
@@ -145,5 +149,11 @@ describe('activity-specific checks', () => {
     fake.listActivities.mockResolvedValue({ records: [], total: 0, page: 1, pageSize: 20 });
     await as(app().get('/api/v1/activities'));
     expect(fake.listActivities).toHaveBeenCalledWith(staff, { page: 1, pageSize: 20, status: 'active', sort: 'date_desc' });
+  });
+
+  it('passes an archived status filter through to the list service', async () => {
+    fake.listActivities.mockResolvedValue({ records: [], total: 0, page: 1, pageSize: 20 });
+    await as(app().get('/api/v1/activities?status=archived'));
+    expect(fake.listActivities).toHaveBeenCalledWith(staff, { page: 1, pageSize: 20, status: 'archived', sort: 'date_desc' });
   });
 });

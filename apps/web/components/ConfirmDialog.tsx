@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog, primaryButton, secondaryButton } from './Dialog';
+import { destructiveButton, Dialog, primaryButton, secondaryButton } from './Dialog';
 
 /** "Are you sure?" box for actions that cannot be undone. */
 export function ConfirmDialog({
@@ -38,7 +38,7 @@ export function ConfirmDialog({
           type="button"
           onClick={() => void confirm()}
           disabled={busy}
-          className={destructive ? `${primaryButton} !bg-red-700 hover:!bg-red-900` : primaryButton}
+          className={destructive ? destructiveButton : primaryButton}
         >
           {busy ? 'Working...' : confirmLabel}
         </button>

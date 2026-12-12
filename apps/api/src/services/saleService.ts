@@ -3,12 +3,13 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { saleTypeSchema, unitSchema } from '@harvestgo/shared';
 import type { CreateSaleInput, ListSalesQuery, SaleList, SaleRecord, UpdateSaleInput } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
+import { ensureRecordActive, setRecordArchived } from '../utils/archive.js';
 import { assertCropUsable, withDateRange } from '../utils/cropCheck.js';
 import { throwDbError } from '../utils/dbErrors.js';
 import { describeEmbeds, embedded, withCropAndPerson } from '../utils/embeds.js';
 import { HttpError } from '../utils/errors.js';
 
-const SELECT = withCropAndPerson('id, crop_id, harvest_id, sale_date, sale_type, product_name, quantity, unit, amount');
+const SELECT = withCropAndPerson('id, crop_id, harvest_id, sale_date, sale_type, product_name, quantity, unit, amount, archived_at', 'sales_records_created_by_fkey');
 const row = embedded.extend({
   id: z.string(),
   crop_id: z.string(),
@@ -19,12 +20,14 @@ const row = embedded.extend({
   quantity: z.coerce.number().nullable(),
   unit: unitSchema.nullable(),
   amount: z.coerce.number(),
+  archived_at: z.string().nullable().default(null),
 });
 
 function toRecord(raw: unknown): SaleRecord {
   const r = row.parse(raw);
   return {
     id: r.id,
+    status: r.archived_at === null ? 'active' : 'archived',
     cropId: r.crop_id,
     harvestId: r.harvest_id,
     saleDate: r.sale_date,
@@ -37,9 +40,12 @@ function toRecord(raw: unknown): SaleRecord {
   };
 }
 
-function throwSaleWriteError(error: PostgrestError): never {
+function throwSaleWriteError(error: PostgrestError, restoring = false): never {
   if (error.code === '23514') {
     if (error.message.includes('LINKED_HARVEST_QUANTITY_EXCEEDED')) {
+      if (restoring) {
+        throw new HttpError(409, 'LINKED_HARVEST_QUANTITY_EXCEEDED', 'This sale cannot be restored because the linked harvest does not have enough quantity remaining. Archive another linked sale or adjust its quantity first.');
+      }
       throw new HttpError(400, 'VALIDATION_ERROR', 'The linked harvest does not have enough quantity remaining.', {
         quantity: ['Reduce the quantity or choose another harvest.'],
       });
@@ -126,12 +132,13 @@ export async function createSale(actor: AuthContext, input: CreateSaleInput): Pr
 }
 
 export async function updateSale(actor: AuthContext, id: string, input: UpdateSaleInput): Promise<SaleRecord> {
-  const found = await actor.db.from('sales_records').select('id, created_by, crop_id').eq('id', id).maybeSingle();
+  const found = await actor.db.from('sales_records').select('id, created_by, crop_id, archived_at').eq('id', id).maybeSingle();
   if (found.error) throwDbError(found.error, 'Sale');
   if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Sale not found.');
   if (actor.role !== 'general_manager' && found.data.created_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only edit records you entered yourself.');
   }
+  ensureRecordActive(found.data.archived_at, 'Sale');
   if (input.cropId !== found.data.crop_id) await assertCropUsable(actor, input.cropId);
 
   const { data, error } = await actor.db
@@ -154,8 +161,10 @@ export async function updateSale(actor: AuthContext, id: string, input: UpdateSa
   return toRecord(data);
 }
 
-export async function deleteSale(actor: AuthContext, id: string): Promise<void> {
-  const { data, error } = await actor.db.from('sales_records').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Sale');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Sale not found.');
+export function archiveSale(actor: AuthContext, id: string): Promise<SaleRecord> {
+  return setRecordArchived(actor, 'sales_records', id, SELECT, 'Sale', true, toRecord, throwSaleWriteError);
+}
+
+export function unarchiveSale(actor: AuthContext, id: string): Promise<SaleRecord> {
+  return setRecordArchived(actor, 'sales_records', id, SELECT, 'Sale', false, toRecord, (error) => throwSaleWriteError(error, true));
 }

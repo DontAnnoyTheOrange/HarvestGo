@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   summaryReload: vi.fn(),
   analyticsReload: vi.fn(),
+  analyticsState: vi.fn(),
   latestReload: vi.fn(),
   supplyAlertsReload: vi.fn(),
 }));
@@ -21,12 +22,7 @@ vi.mock('@/lib/useApi', () => ({
       reload: mocks.summaryReload,
     };
     if (path.startsWith('/dashboard/analytics')) return {
-      state: { status: 'ready', data: {
-        period: { year: 2026, quarter: 2, from: '2026-04-01', to: '2026-06-30' },
-        harvestByMonth: [{ month: '2026-04', kg: 0 }, { month: '2026-05', kg: 12 }, { month: '2026-06', kg: 0 }],
-        salesByMonth: [], expensesByMonth: [],
-        salesMix: [{ saleType: 'raw', amount: 0 }, { saleType: 'value_added', amount: 0 }],
-      } },
+      state: mocks.analyticsState(),
       reload: mocks.analyticsReload,
     };
     if (path.startsWith('/dashboard/supply-alerts')) return {
@@ -55,6 +51,12 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   mocks.summaryReload.mockClear();
   mocks.analyticsReload.mockClear();
+  mocks.analyticsState.mockReturnValue({ status: 'ready', data: {
+    period: { year: 2026, quarter: 2, from: '2026-04-01', to: '2026-06-30' },
+    harvestByMonth: [{ month: '2026-04', kg: 0 }, { month: '2026-05', kg: 12 }, { month: '2026-06', kg: 0 }],
+    salesByMonth: [], expensesByMonth: [],
+    salesMix: [{ saleType: 'raw', amount: 0 }, { saleType: 'value_added', amount: 0 }],
+  } });
   mocks.latestReload.mockClear();
   mocks.supplyAlertsReload.mockClear();
 });
@@ -74,6 +76,30 @@ async function renderDashboard() {
 }
 
 describe('DashboardHome', () => {
+  it('reserves chart-card space while loading and keeps a retry action on error', async () => {
+    mocks.analyticsState.mockReturnValue({ status: 'loading' });
+    const loading = await renderDashboard();
+    try {
+      expect(loading.container.querySelector('[aria-label="Quarterly charts"]')?.getAttribute('aria-busy')).toBe('true');
+      expect(loading.container.querySelectorAll('[aria-hidden="true"].h-\\[18rem\\]')).toHaveLength(2);
+      expect(loading.container.querySelector('[role="status"]')?.textContent).toBe('Loading dashboard charts');
+      expect(loading.container.textContent).not.toContain('Loading...');
+    } finally {
+      loading.unmount();
+    }
+
+    mocks.analyticsState.mockReturnValue({ status: 'error', message: 'unavailable' });
+    const failed = await renderDashboard();
+    try {
+      const retry = [...failed.container.querySelectorAll('button')].find((button) => button.textContent === 'Retry');
+      expect(retry).toBeDefined();
+      await act(async () => retry?.click());
+      expect(mocks.analyticsReload).toHaveBeenCalledTimes(1);
+    } finally {
+      failed.unmount();
+    }
+  });
+
   it('shows only the harvest and sales-mix charts and refreshes the selected overview', async () => {
     const view = await renderDashboard();
     try {

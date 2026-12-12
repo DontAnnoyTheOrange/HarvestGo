@@ -5,6 +5,7 @@ import type {
   DocumentList, DocumentRecord, DocumentUrl, ListDocumentsQuery, UpdateDocumentInput, UploadFields,
 } from '@harvestgo/shared';
 import type { AuthContext } from '../types.js';
+import { ensureRecordActive, setRecordArchived } from '../utils/archive.js';
 import { withDateRange } from '../utils/cropCheck.js';
 import { throwDbError } from '../utils/dbErrors.js';
 import { oneOf, profileEmbed } from '../utils/embeds.js';
@@ -15,8 +16,8 @@ export const DOCUMENTS_BUCKET = 'harvestgo-documents'; // private: nothing here 
 const SIGNED_URL_SECONDS = 300;
 
 const SELECT =
-  'id, kind, original_name, mime_type, size_bytes, caption, document_date, activity_id, uploaded_by, created_at, ' +
-  'service_activities(title), profiles(full_name)';
+  'id, kind, original_name, mime_type, size_bytes, caption, document_date, activity_id, uploaded_by, created_at, archived_at, ' +
+  'service_activities(title), profiles!documents_uploaded_by_fkey(full_name)';
 
 const activityTitle = z.object({ title: z.string() });
 const row = z.object({
@@ -30,6 +31,7 @@ const row = z.object({
   activity_id: z.string().nullable(),
   uploaded_by: z.string(),
   created_at: z.string(),
+  archived_at: z.string().nullable().default(null),
   service_activities: z.union([activityTitle, z.array(activityTitle)]).nullable(),
   profiles: z.union([profileEmbed, z.array(profileEmbed)]).nullable(),
 });
@@ -38,6 +40,7 @@ function toRecord(raw: unknown): DocumentRecord {
   const r = row.parse(raw);
   return {
     id: r.id,
+    status: r.archived_at === null ? 'active' : 'archived',
     kind: r.kind,
     originalName: r.original_name,
     mimeType: r.mime_type,
@@ -131,12 +134,13 @@ export async function uploadDocument(
 }
 
 export async function updateDocument(actor: AuthContext, id: string, input: UpdateDocumentInput): Promise<DocumentRecord> {
-  const found = await actor.db.from('documents').select('id, uploaded_by').eq('id', id).maybeSingle();
+  const found = await actor.db.from('documents').select('id, uploaded_by, archived_at').eq('id', id).maybeSingle();
   if (found.error) throwDbError(found.error, 'Document');
   if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Document not found.');
   if (actor.role !== 'general_manager' && found.data.uploaded_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only change files you uploaded yourself.');
   }
+  ensureRecordActive(found.data.archived_at, 'Document');
 
   const { data, error } = await actor.db
     .from('documents')
@@ -157,7 +161,7 @@ export async function replaceDocumentPhoto(
 ): Promise<DocumentRecord> {
   const found = await actor.db
     .from('documents')
-    .select('id, kind, storage_path, uploaded_by')
+    .select('id, kind, storage_path, uploaded_by, archived_at')
     .eq('id', id)
     .maybeSingle();
   if (found.error) throwDbError(found.error, 'Document');
@@ -165,6 +169,7 @@ export async function replaceDocumentPhoto(
   if (actor.role !== 'general_manager' && found.data.uploaded_by !== actor.userId) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only replace photos you uploaded yourself.');
   }
+  ensureRecordActive(found.data.archived_at, 'Document');
   if (found.data.kind !== 'photo') {
     throw new HttpError(400, 'NOT_A_PHOTO', 'Only photo files can be replaced.');
   }
@@ -224,16 +229,10 @@ export async function createDocumentUrl(actor: AuthContext, id: string): Promise
   return { url: signed.data.signedUrl, expiresInSeconds: SIGNED_URL_SECONDS };
 }
 
-/** Removes the record first, then the file. (General Manager only.) */
-export async function deleteDocument(actor: AuthContext, id: string): Promise<void> {
-  const found = await actor.db.from('documents').select('id, storage_path').eq('id', id).maybeSingle();
-  if (found.error) throwDbError(found.error, 'Document');
-  if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Document not found.');
+export function archiveDocument(actor: AuthContext, id: string): Promise<DocumentRecord> {
+  return setRecordArchived(actor, 'documents', id, SELECT, 'Document', true, toRecord);
+}
 
-  const { data, error } = await actor.db.from('documents').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Document');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Document not found.');
-
-  const gone = await actor.db.storage.from(DOCUMENTS_BUCKET).remove([found.data.storage_path as string]);
-  if (gone.error) console.error('[documents] file could not be removed from storage (orphan):', found.data.storage_path, gone.error.message);
+export function unarchiveDocument(actor: AuthContext, id: string): Promise<DocumentRecord> {
+  return setRecordArchived(actor, 'documents', id, SELECT, 'Document', false, toRecord);
 }

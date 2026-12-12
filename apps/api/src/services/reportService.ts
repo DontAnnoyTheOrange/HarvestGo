@@ -13,6 +13,7 @@ import type { AuthContext } from '../types.js';
 import { throwDbError } from '../utils/dbErrors.js';
 import { oneOf, profileEmbed } from '../utils/embeds.js';
 import { HttpError, ServiceUnavailableError } from '../utils/errors.js';
+import { setRecordArchived } from '../utils/archive.js';
 import { embeddedFontCss } from '../reports/fonts.js';
 import { pdfRenderer } from '../reports/pdfRenderer.js';
 import { PDF_MARGIN, footerTemplate, pageDimensions, renderReportHtml } from '../reports/reportHtml.js';
@@ -25,8 +26,8 @@ export const TEMPLATE_ASSETS_BUCKET = 'harvestgo-template-assets'; // private
 const SIGNED_URL_SECONDS = 300;
 
 const SELECT =
-  'id, period_year, period_quarter, file_name, size_bytes, generated_by, generated_at, ' +
-  'report_templates(name, version), profiles(full_name), report_documents(count)';
+  'id, period_year, period_quarter, file_name, size_bytes, generated_by, generated_at, archived_at, ' +
+  'report_templates(name, version), profiles!reports_generated_by_fkey(full_name), report_documents(count)';
 
 const tpl = z.object({ name: z.string(), version: z.number() });
 const countRow = z.object({ count: z.number() });
@@ -38,6 +39,7 @@ const row = z.object({
   size_bytes: z.number().nullable(),
   generated_by: z.string(),
   generated_at: z.string(),
+  archived_at: z.string().nullable().default(null),
   report_templates: z.union([tpl, z.array(tpl)]).nullable(),
   profiles: z.union([profileEmbed, z.array(profileEmbed)]).nullable(),
   report_documents: z.array(countRow).nullish(),
@@ -48,6 +50,7 @@ function toRecord(raw: unknown): ReportRecord {
   const t = oneOf(r.report_templates);
   return {
     id: r.id,
+    status: r.archived_at === null ? 'active' : 'archived',
     periodYear: r.period_year,
     periodQuarter: r.period_quarter,
     templateName: t?.name ?? '',
@@ -90,7 +93,10 @@ async function loadPhotos(actor: AuthContext, ids: string[], max: number): Promi
     new HttpError(400, 'VALIDATION_ERROR', 'Please correct the highlighted fields.', { photoIds: [message] });
   if (ids.length > max) throw fail(`This template allows at most ${max} photos.`);
 
-  const { data, error } = await actor.db.from('documents').select('id, storage_path, mime_type, kind, caption').in('id', ids);
+  const { data, error } = await actor.db.from('documents')
+    .select('id, storage_path, mime_type, kind, caption')
+    .in('id', ids)
+    .is('archived_at', null);
   if (error) throwDbError(error, 'Photos');
   const byId = new Map((data ?? []).map((d) => [d.id as string, d]));
   const uris: DocumentPhoto[] = [];
@@ -257,6 +263,8 @@ export async function listReports(actor: AuthContext, f: ListReportsQuery): Prom
     let r = q;
     if (f.year) r = r.eq('period_year', f.year);
     if (f.quarter) r = r.eq('period_quarter', f.quarter);
+    if (f.status === 'active') r = r.is('archived_at', null);
+    else if (f.status === 'archived') r = r.not('archived_at', 'is', null);
     return r;
   };
   const { data, count, error } = await build(actor.db.from('reports').select(SELECT, { count: 'exact' }))
@@ -284,16 +292,10 @@ export async function createReportUrl(actor: AuthContext, id: string): Promise<R
   return { url: signed.data.signedUrl, expiresInSeconds: SIGNED_URL_SECONDS };
 }
 
-/** Removes the history entry first, then the stored file. (General Manager only.) */
-export async function deleteReport(actor: AuthContext, id: string): Promise<void> {
-  const found = await actor.db.from('reports').select('id, storage_path').eq('id', id).maybeSingle();
-  if (found.error) throwDbError(found.error, 'Report');
-  if (!found.data) throw new HttpError(404, 'NOT_FOUND', 'Report not found.');
+export function archiveReport(actor: AuthContext, id: string): Promise<ReportRecord> {
+  return setRecordArchived(actor, 'reports', id, SELECT, 'Report', true, toRecord);
+}
 
-  const { data, error } = await actor.db.from('reports').delete().eq('id', id).select('id');
-  if (error) throwDbError(error, 'Report');
-  if (!data || data.length === 0) throw new HttpError(404, 'NOT_FOUND', 'Report not found.');
-
-  const gone = await actor.db.storage.from(REPORTS_BUCKET).remove([found.data.storage_path as string]);
-  if (gone.error) console.error('[reports] file could not be removed from storage (orphan):', found.data.storage_path, gone.error.message);
+export function unarchiveReport(actor: AuthContext, id: string): Promise<ReportRecord> {
+  return setRecordArchived(actor, 'reports', id, SELECT, 'Report', false, toRecord);
 }

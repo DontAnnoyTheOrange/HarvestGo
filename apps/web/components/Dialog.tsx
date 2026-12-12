@@ -46,6 +46,8 @@ export function Dialog({
 export const inputClass =
   'mt-1 block w-full rounded-lg border-2 border-leaf-100 bg-white px-3 py-2 text-base focus:border-leaf-600 focus:outline-none focus:ring-2 focus:ring-leaf-600/30 aria-[invalid=true]:border-red-600';
 export const primaryButton =
-  'rounded-lg bg-leaf-700 px-4 py-2 font-semibold text-white hover:bg-leaf-900 focus:outline-none focus:ring-4 focus:ring-leaf-600/40 disabled:opacity-60';
+  'inline-flex min-h-10 items-center justify-center rounded-lg bg-leaf-700 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-leaf-900 active:bg-leaf-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-leaf-600/40 disabled:cursor-not-allowed disabled:opacity-55';
 export const secondaryButton =
-  'rounded-lg border-2 border-leaf-600 px-4 py-2 font-semibold text-leaf-700 hover:bg-leaf-50 focus:outline-none focus:ring-4 focus:ring-leaf-600/30 disabled:opacity-60';
+  'inline-flex min-h-10 items-center justify-center rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-200 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-400/35 disabled:cursor-not-allowed disabled:opacity-55';
+export const destructiveButton =
+  'inline-flex min-h-10 items-center justify-center rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition-colors duration-150 hover:bg-red-100 active:bg-red-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-500/30 disabled:cursor-not-allowed disabled:opacity-55';

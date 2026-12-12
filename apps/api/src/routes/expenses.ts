@@ -3,7 +3,7 @@ import { createExpenseSchema, listExpensesQuery, updateExpenseSchema } from '@ha
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { parseQuery, validateBody } from '../middleware/validate.js';
-import { createExpense, deleteExpense, listExpenses, updateExpense } from '../services/expenseService.js';
+import { archiveExpense, createExpense, listExpenses, unarchiveExpense, updateExpense } from '../services/expenseService.js';
 import { parseUuid } from '../utils/ids.js';
 
 export function createExpensesRouter() {
@@ -23,10 +23,12 @@ export function createExpensesRouter() {
     res.json({ record: await updateExpense(req.auth!, parseUuid(req.params.id, 'Expense'), req.body) });
   });
 
-  // Deleting is for the General Manager only (SRS 1.3.1).
-  router.delete('/:id', requireRole('general_manager'), async (req, res) => {
-    await deleteExpense(req.auth!, parseUuid(req.params.id, 'Expense'));
-    res.json({ ok: true });
+  router.patch('/:id/archive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await archiveExpense(req.auth!, parseUuid(req.params.id, 'Expense')) });
+  });
+
+  router.patch('/:id/unarchive', requireRole('general_manager'), async (req, res) => {
+    res.json({ record: await unarchiveExpense(req.auth!, parseUuid(req.params.id, 'Expense')) });
   });
 
   return router;

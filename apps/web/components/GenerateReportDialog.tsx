@@ -157,7 +157,7 @@ export function GenerateReportDialog({ template, onDone, onClose }: {
         <div className="flex justify-end gap-3">
           <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>Cancel</button>
           <button type="button" onClick={() => void generate()} disabled={busy || preview.state.status === 'error'} className={primaryButton}>
-            {busy ? 'Making the PDF...' : `${photosOn ? '3. ' : '2. '}Make the report`}
+            {busy ? 'Making the PDF...' : `${photosOn ? '' : '2. '}Make the report`}
           </button>
         </div>
       </div>

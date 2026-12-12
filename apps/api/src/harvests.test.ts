@@ -8,7 +8,8 @@ const fake = vi.hoisted(() => ({
   getHarvest: vi.fn(),
   createHarvest: vi.fn(),
   updateHarvest: vi.fn(),
-  deleteHarvest: vi.fn(),
+  archiveHarvest: vi.fn(),
+  unarchiveHarvest: vi.fn(),
   listCrops: vi.fn(),
   listCategories: vi.fn(),
   createCrop: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock('./services/authService.js', () => ({
 }));
 vi.mock('./services/harvestService.js', () => ({
   listHarvests: fake.listHarvests, getHarvest: fake.getHarvest, createHarvest: fake.createHarvest,
-  updateHarvest: fake.updateHarvest, deleteHarvest: fake.deleteHarvest,
+  updateHarvest: fake.updateHarvest, archiveHarvest: fake.archiveHarvest, unarchiveHarvest: fake.unarchiveHarvest,
 }));
 vi.mock('./services/cropService.js', () => ({
   listCrops: fake.listCrops, listCategories: fake.listCategories, createCrop: fake.createCrop, updateCrop: fake.updateCrop,
@@ -58,10 +59,12 @@ describe('Administrative Staff', () => {
     expect(fake.createHarvest).toHaveBeenCalledWith(staff, expect.objectContaining({ quantity: 30.986, notes: 'First flush' }));
   });
 
-  it('cannot DELETE (403) and the delete code never runs', async () => {
-    const res = await as(app().delete(`/api/v1/harvests/${recId}`));
-    expect(res.status).toBe(403);
-    expect(fake.deleteHarvest).not.toHaveBeenCalled();
+  it('cannot archive or unarchive, and permanent deletion is not routed', async () => {
+    expect((await as(app().patch(`/api/v1/harvests/${recId}/archive`))).status).toBe(403);
+    expect((await as(app().patch(`/api/v1/harvests/${recId}/unarchive`))).status).toBe(403);
+    expect((await as(app().delete(`/api/v1/harvests/${recId}`))).status).toBe(404);
+    expect(fake.archiveHarvest).not.toHaveBeenCalled();
+    expect(fake.unarchiveHarvest).not.toHaveBeenCalled();
   });
 
   it('cannot add or change crops (403)', async () => {
@@ -82,10 +85,13 @@ describe('Administrative Staff', () => {
 describe('General Manager', () => {
   beforeEach(() => fake.resolveSession.mockResolvedValue(gm));
 
-  it('can delete, and a missing record is a clean 404', async () => {
-    fake.deleteHarvest.mockResolvedValue(undefined);
-    expect((await as(app().delete(`/api/v1/harvests/${recId}`))).status).toBe(200);
-    fake.deleteHarvest.mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Harvest record not found.'));
+  it('can archive and restore, and a missing record is a clean 404', async () => {
+    fake.archiveHarvest.mockResolvedValue({ id: recId, status: 'archived' });
+    expect((await as(app().patch(`/api/v1/harvests/${recId}/archive`))).status).toBe(200);
+    fake.unarchiveHarvest.mockResolvedValue({ id: recId, status: 'active' });
+    expect((await as(app().patch(`/api/v1/harvests/${recId}/unarchive`))).status).toBe(200);
+    fake.archiveHarvest.mockRejectedValue(new HttpError(404, 'NOT_FOUND', 'Harvest record not found.'));
+    expect((await as(app().patch(`/api/v1/harvests/${recId}/archive`))).status).toBe(404);
     expect((await as(app().delete(`/api/v1/harvests/${recId}`))).status).toBe(404);
   });
 
@@ -116,6 +122,13 @@ describe('Input checks on the server', () => {
     expect(sent).not.toHaveProperty('createdBy');
   });
 
+  it('accepts status filters and rejects an unknown status', async () => {
+    fake.listHarvests.mockResolvedValue({ records: [], total: 0, page: 1, pageSize: 20 });
+    await as(app().get('/api/v1/harvests?status=archived'));
+    expect(fake.listHarvests).toHaveBeenCalledWith(staff, expect.objectContaining({ status: 'archived' }));
+    expect((await as(app().get('/api/v1/harvests?status=deleted'))).status).toBe(400);
+  });
+
   it('passes the "possible duplicate" warning on as a 409', async () => {
     fake.createHarvest.mockRejectedValue(new HttpError(409, 'DUPLICATE_SUSPECTED', 'A harvest with the same crop, date and amount is already recorded.'));
     const res = await as(app().post('/api/v1/harvests').send(good));
@@ -138,6 +151,6 @@ describe('Input checks on the server', () => {
   it('applies defaults to the list request', async () => {
     fake.listHarvests.mockResolvedValue({ records: [], total: 0, page: 1, pageSize: 20 });
     await as(app().get('/api/v1/harvests'));
-    expect(fake.listHarvests).toHaveBeenCalledWith(staff, { page: 1, pageSize: 20, sort: 'date_desc' });
+    expect(fake.listHarvests).toHaveBeenCalledWith(staff, { page: 1, pageSize: 20, sort: 'date_desc', status: 'active' });
   });
 });
