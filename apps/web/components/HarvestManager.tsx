@@ -1,12 +1,13 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useState } from 'react';
 import { HARVEST_SORTS, harvestListSchema, type HarvestList, type HarvestRecord, type HarvestSort, type RecordStatusFilter as RecordStatusFilterValue } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { useCrops } from '@/lib/useCrops';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { inputClass } from './Dialog';
 import { HarvestFormDialog } from './HarvestFormDialog';
 import { RecordTabs } from './RecordTabs';
 import { RecordStatusFilter } from './RecordStatusFilter';
@@ -108,7 +109,7 @@ export function HarvestManager() {
           <h1 className="text-3xl font-bold text-leaf-700">Harvests</h1>
           <p className="text-leaf-900/70">Daily harvest amounts by crop (ATI report Section A).</p>
         </div>
-        <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Record harvest</button>
+        <Button onClick={() => setOpen({ kind: 'create' })} variant="primary">Record harvest</Button>
       </div>
 
       <RecordTabs active="harvests" />
@@ -142,7 +143,7 @@ export function HarvestManager() {
         </div>
         {filtered && (
           <div className="sm:col-span-2 lg:col-span-5">
-            <button onClick={clearFilters} className={secondaryButton}>Clear filters</button>
+            <Button onClick={clearFilters} variant="secondary">Clear filters</Button>
           </div>
         )}
       </fieldset>
@@ -151,7 +152,7 @@ export function HarvestManager() {
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
 
@@ -162,12 +163,12 @@ export function HarvestManager() {
           ) : filtered ? (
             <>
               <p>No harvests match these filters.</p>
-              <button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button>
+              <Button onClick={clearFilters} variant="secondary" className="mt-3">Clear filters</Button>
             </>
           ) : (
             <>
               <p>No harvests recorded yet.</p>
-              <button onClick={() => setOpen({ kind: 'create' })} className={`${primaryButton} mt-3`}>Record the first harvest</button>
+              <Button onClick={() => setOpen({ kind: 'create' })} variant="primary" className="mt-3">Record the first harvest</Button>
             </>
           )}
         </div>
@@ -175,7 +176,7 @@ export function HarvestManager() {
 
       {load.status === 'ready' && load.data.total > 0 && (
         <>
-          <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
+          <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <caption className="sr-only">Harvest records</caption>
               <thead className="bg-leaf-50">
@@ -205,9 +206,9 @@ export function HarvestManager() {
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3 align-middle">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={primaryButton} aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</button>}
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Archive</button>}
-                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Unarchive</button>}
+                          {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</Button>}
+                          {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Archive</Button>}
+                          {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Unarchive</Button>}
                         </div>
                       </td>
                     </tr>
@@ -216,13 +217,41 @@ export function HarvestManager() {
               </tbody>
             </table>
           </div>
+          <div className="grid gap-3 xl:hidden">
+            {load.data.records.map((r) => {
+              const canEdit = isManager || r.createdBy === me.id;
+              return (
+                <article key={r.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{r.cropName}</p>
+                      <p className="text-xs text-leaf-900/60">{r.categoryName}</p>
+                    </div>
+                    <p className="text-sm">{showDate(r.harvestDate)}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div><dt className="text-xs text-leaf-900/60">Amount</dt><dd className="font-medium">{number.format(r.quantity)} {r.unit}</dd></div>
+                    <div><dt className="text-xs text-leaf-900/60">Recorded by</dt><dd className="break-words">{r.createdByName}</dd></div>
+                    {r.linkedSalesQuantity > 0 && <div><dt className="text-xs text-leaf-900/60">Linked to sales</dt><dd>{number.format(r.linkedSalesQuantity)} {r.unit}</dd></div>}
+                    {r.status === 'archived' && <div><dt className="text-xs text-leaf-900/60">Status</dt><dd><span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span></dd></div>}
+                  </dl>
+                  {r.notes && <p className="break-words rounded-lg bg-leaf-50 p-3 text-sm">{r.notes}</p>}
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-leaf-100 pt-3">
+                    {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Edit</Button>}
+                    {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Archive</Button>}
+                    {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${r.cropName} harvest of ${showDate(r.harvestDate)}`}>Unarchive</Button>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
 
           <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>{load.data.total} record{load.data.total === 1 ? '' : 's'}</p>
             <div className="flex items-center gap-3">
-              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className={secondaryButton}>Previous</button>
+              <Button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} variant="secondary">Previous</Button>
               <span>Page {page} of {totalPages}</span>
-              <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className={secondaryButton}>Next</button>
+              <Button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} variant="secondary">Next</Button>
             </div>
           </nav>
         </>

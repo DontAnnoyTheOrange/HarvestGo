@@ -7,6 +7,11 @@ const data: ReportData = {
   categories: ['Rice', 'Vegetables', 'Fruits', 'Poultry', 'Livestock', 'Others'],
   services: [{ serviceType: 'training', activities: 1, titles: ['Mushroom Cultivation Seminar'], male: 17, female: 44 }],
   participantTypes: ['Farmers', 'Farm Youth (13-30 years old and single)', 'Private Groups'],
+  participants: [
+    { name: 'Farmers', male: 10, female: 30, total: 40 },
+    { name: 'Farm Youth (13-30 years old and single)', male: 5, female: 10, total: 15 },
+    { name: 'Private Groups', male: 2, female: 4, total: 6 },
+  ],
   yield: [
     { category: 'Vegetables', crop: 'Mushroom', kg: 30.986, pcs: 0 }, { category: 'Vegetables', crop: 'Sitaw', kg: 0.8, pcs: 0 },
     { category: 'Fruits', crop: 'Buko', kg: 0, pcs: 45 },
@@ -43,6 +48,12 @@ describe('numbers and dates are shown like the official sample', () => {
     expect(html).toContain('Mushroom Cultivation Seminar');
     expect(html).toContain('Farmers, Farm Youth, Private Groups'); // short names, like the official sample
     expect(html).toContain('<td>Kabutihan Farm</td>');
+  });
+  it('prints every participant category with calculated row and grand totals', () => {
+    const html = make();
+    expect(html).toContain('<th>Participant Type</th><th>Male</th><th>Female</th><th>Total</th>');
+    expect(html).toContain('<td>Farm Youth (13-30 years old and single)</td><td class="num">5</td><td class="num">10</td><td class="num">15</td>');
+    expect(html).toContain('<th>Grand Total</th><th class="num">17</th><th class="num">44</th><th class="num">61</th>');
   });
   it('lists all four kinds of service, and the six product groups', () => {
     const html = make();
@@ -132,6 +143,7 @@ describe('SECURITY: anything people type is made harmless', () => {
         ...data,
         services: [{ serviceType: 'training', activities: 1, titles: [evil], male: 1, female: 1 }],
         participantTypes: [evil],
+        participants: [{ name: evil, male: 1, female: 1, total: 2 }],
         yield: [{ category: 'Vegetables', crop: evil, kg: 1, pcs: 0 }],
         cost: [{ category: 'Vegetables', label: evil, amount: 1 }],
         issues: [{ date: '2025-06-01', problem: evil, actionTaken: evil, recommendation: evil }],

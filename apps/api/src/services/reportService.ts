@@ -31,6 +31,13 @@ const SELECT =
 
 const tpl = z.object({ name: z.string(), version: z.number() });
 const countRow = z.object({ count: z.number() });
+const participantNameRow = z.object({ name: z.string() });
+const participantAttendanceRow = z.object({
+  participant_type_name: z.string().nullable(),
+  male_count: z.number(),
+  female_count: z.number(),
+  participant_types: z.union([participantNameRow, z.array(participantNameRow)]).nullable(),
+});
 const row = z.object({
   id: z.string(),
   period_year: z.number(),
@@ -77,7 +84,36 @@ export async function loadReportData(actor: AuthContext, year: number, quarter: 
   }
   const parsed = reportDataSchema.safeParse(data);
   if (!parsed.success) throw new ServiceUnavailableError(`report data had an unexpected shape: ${parsed.error.message}`);
-  return parsed.data;
+
+  const attendance = await actor.db.from('activity_attendance')
+    .select('participant_type_name, male_count, female_count, participant_types(name), service_activities!inner(activity_date, status)')
+    .gte('service_activities.activity_date', parsed.data.from)
+    .lte('service_activities.activity_date', parsed.data.to)
+    .eq('service_activities.status', 'active');
+  if (attendance.error) throwDbError(attendance.error, 'Participant attendance');
+  const rows = z.array(participantAttendanceRow).parse(attendance.data ?? []);
+  const grouped = new Map<string, { name: string; male: number; female: number }>();
+  for (const row of rows) {
+    if (row.male_count + row.female_count === 0) continue;
+    const name = row.participant_type_name ?? oneOf(row.participant_types)?.name;
+    if (!name?.trim()) throw new ServiceUnavailableError('participant attendance is missing its category name');
+    const normalized = name.trim().toLocaleLowerCase();
+    const current = grouped.get(normalized) ?? { name: name.trim(), male: 0, female: 0 };
+    current.male += row.male_count;
+    current.female += row.female_count;
+    grouped.set(normalized, current);
+  }
+  const participants = [...grouped.values()]
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .map((participant) => ({
+      ...participant,
+      total: participant.male + participant.female,
+    }));
+  return {
+    ...parsed.data,
+    participants,
+    participantTypes: participants.map((participant) => participant.name),
+  };
 }
 
 async function downloadAsBuffer(actor: AuthContext, bucket: string, path: string): Promise<Buffer> {

@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -11,7 +12,7 @@ import { QUARTER_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { inputClass, secondaryButton } from './Dialog';
 import { GenerateReportDialog } from './GenerateReportDialog';
 import { Pagination } from './Pagination';
 import { ReportDownloadDialog } from './ReportDownloadDialog';
@@ -145,8 +146,8 @@ export function ReportManager() {
         </div>
         <div className="flex flex-wrap gap-2">
           {isManager && <Link href="/reports/editor" className={secondaryButton}>Open report editor</Link>}
-          {isManager && <button type="button" onClick={() => setHistoryOpen((open) => !open)} className={secondaryButton}>{historyOpen ? 'Hide template history' : 'Template history'}</button>}
-          <button onClick={() => { setNotice(null); setOpen({ kind: 'generate' }); }} disabled={!active} className={primaryButton}>Make a report</button>
+          {isManager && <Button type="button" onClick={() => setHistoryOpen((open) => !open)} variant="secondary">{historyOpen ? 'Hide template history' : 'Template history'}</Button>}
+          <Button onClick={() => { setNotice(null); setOpen({ kind: 'generate' }); }} disabled={!active} variant="primary">Make a report</Button>
         </div>
       </div>
 
@@ -155,7 +156,7 @@ export function ReportManager() {
 
       {template.state.status === 'error' && (
         <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
-          {template.state.message} <button onClick={template.reload} className="underline">Try again</button>
+          {template.state.message}           <Button onClick={template.reload} variant="secondary">Try again</Button>
         </p>
       )}
       {template.state.status === 'ready' && !active && (
@@ -165,9 +166,9 @@ export function ReportManager() {
             <>
               <p className="mt-1 text-sm">The template is the layout of the PDF. Set up the official ATI-QF/PAD-119 layout to start making reports.</p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <button onClick={() => void setUpOfficial()} disabled={settingUp} className={primaryButton}>{settingUp ? 'Setting up...' : 'Set up the official ATI template'}</button>
-                <button onClick={() => setOpen({ kind: 'template' })} className={secondaryButton}>Edit template settings</button>
-                <button onClick={() => setOpen({ kind: 'document-template' })} className={secondaryButton}>Create flexible template</button>
+                <Button onClick={() => void setUpOfficial()} disabled={settingUp} variant="primary">{settingUp ? 'Setting up...' : 'Set up the official ATI template'}</Button>
+                <Button onClick={() => setOpen({ kind: 'template' })} variant="secondary">Edit template settings</Button>
+                <Button onClick={() => setOpen({ kind: 'document-template' })} variant="secondary">Create flexible template</Button>
               </div>
             </>
           ) : (
@@ -181,9 +182,9 @@ export function ReportManager() {
           {isManager && (
             <div className="flex flex-wrap gap-2">
               {active.config.schemaVersion === 1
-                ? <button onClick={() => setOpen({ kind: 'template' })} className={secondaryButton}>Edit template</button>
-                : <button onClick={() => setOpen({ kind: 'document-template', initial: activeDocument })} className={secondaryButton}>Edit flexible template</button>}
-              <button onClick={() => setOpen({ kind: 'document-template' })} className={secondaryButton}>Create flexible template</button>
+                ? <Button onClick={() => setOpen({ kind: 'template' })} variant="secondary">Edit template</Button>
+                : <Button onClick={() => setOpen({ kind: 'document-template', initial: activeDocument })} variant="secondary">Edit flexible template</Button>}
+              <Button onClick={() => setOpen({ kind: 'document-template' })} variant="secondary">Create flexible template</Button>
             </div>
           )}
         </div>
@@ -196,7 +197,7 @@ export function ReportManager() {
             <h2 className="mt-1 text-xl font-bold text-[#14532d]">Template Library</h2>
             <p className="mt-1 text-sm text-slate-600">Choose a published layout or customize a flexible farm report.</p>
           </div>
-          {isManager && <button type="button" onClick={() => setOpen({ kind: 'document-template' })} className={primaryButton}>＋ Create New Template</button>}
+          {isManager && <Button type="button" onClick={() => setOpen({ kind: 'document-template' })} variant="primary">＋ Create New Template</Button>}
         </div>
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_15rem] sm:p-5">
           <div className="min-w-0 space-y-4">
@@ -204,14 +205,14 @@ export function ReportManager() {
               <div className="flex flex-wrap gap-2" role="group" aria-label="Template categories">
                 {([
                   ['all', 'All Templates'], ['mine', 'My Templates'], ['official', 'Official Templates'],
-                ] as const).map(([category, label]) => <button key={category} type="button" aria-pressed={templateCategory === category} onClick={() => setTemplateCategory(category)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${templateCategory === category ? 'bg-[#228b3b] text-white' : 'bg-[#f3f5f3] text-slate-700 hover:bg-[#e8f5e9]'}`}>{label}</button>)}
+                ] as const).map(([category, label]) => <Button key={category} type="button" aria-pressed={templateCategory === category} onClick={() => setTemplateCategory(category)} variant="unstyled" className={`min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold ${templateCategory === category ? 'border-slate-300 bg-slate-200 text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}`}>{label}</Button>)}
               </div>
               <label className="sr-only" htmlFor="report-template-search">Search templates</label>
               <input id="report-template-search" value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder="Search templates..." className={`${inputClass} mt-0 w-full sm:max-w-xs`} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {visibleLibraryCards.map((card) => (
-                <button key={card.kind} type="button" onClick={() => {
+                <Button key={card.kind} type="button" onClick={() => {
                   if (!isManager) return;
                   if (card.kind === 'active') {
                     if (active?.config.schemaVersion === 2) setOpen({ kind: 'document-template', initial: active.config });
@@ -219,7 +220,7 @@ export function ReportManager() {
                   } else {
                     setOpen({ kind: 'document-template' });
                   }
-                }} disabled={!isManager && card.kind !== 'active'} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#228b3b] hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0">
+                }} disabled={!isManager && card.kind !== 'active'} variant="unstyled" className="group overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md">
                   <span className="relative flex h-40 items-center justify-center overflow-hidden bg-[#eff4ef] p-3">
                     <span className="flex h-full w-[55%] flex-col overflow-hidden rounded-sm bg-white p-3 shadow-md transition group-hover:scale-[1.03]">
                       <span className="flex items-center gap-1 border-b border-[#e2e8e2] pb-2"><span className="h-3 w-3 rounded-full bg-[#228b3b]" /><span className="text-[7px] font-bold text-[#14532d]">HarvestGo</span></span>
@@ -231,21 +232,21 @@ export function ReportManager() {
                     {card.category === 'official' && <span className="absolute right-3 top-3 rounded-full bg-[#dcfce7] px-2 py-1 text-[9px] font-bold text-[#14532d]">{active ? 'PUBLISHED' : 'OFFICIAL'}</span>}
                   </span>
                   <span className="block p-3"><span className="block truncate text-sm font-semibold text-slate-900">{card.title}</span><span className="mt-1 block min-h-8 text-xs leading-4 text-slate-500">{card.description}</span></span>
-                </button>
+                </Button>
               ))}
               {visibleLibraryCards.length === 0 && <p className="col-span-full rounded-xl border border-dashed border-[#d5dfd5] p-8 text-center text-sm text-slate-500">No templates match your search.</p>}
             </div>
             <p className="text-[11px] text-slate-500">Agricultural imagery in these thumbnails is illustrative only; report PDFs use the actual photos attached to the selected report.</p>
           </div>
           <aside className="rounded-xl border border-[#e2e8e2] bg-[#fbfdfb] p-4">
-            <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-slate-900">Recent Templates</h3><button type="button" onClick={() => setHistoryOpen((open) => !open)} className="text-xs font-semibold text-[#228b3b] hover:underline">{historyOpen ? 'Hide' : 'View all'}</button></div>
+            <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-slate-900">Recent Templates</h3><Button type="button" onClick={() => setHistoryOpen((open) => !open)} variant="outline" className="min-h-8 px-2 py-1 text-xs">{historyOpen ? 'Hide' : 'View all'}</Button></div>
             {active ? (
               <div className="mt-4 flex items-center gap-3">
                 <span className="flex h-16 w-12 shrink-0 flex-col gap-1 rounded border border-[#e2e8e2] bg-white p-1.5 shadow-sm"><span className="h-1 w-3/4 bg-[#14532d]" /><span className="h-1 bg-[#e8f5e9]" /><span className="h-6 rounded-sm bg-cover bg-center" style={{ backgroundImage: "url('/kabutihanfarm.jpg')" }} /><span className="h-1 bg-slate-200" /></span>
                 <span className="min-w-0"><span className="block truncate text-sm font-semibold">{active.name}</span><span className="block text-xs text-slate-500">Version {active.version} · Current</span></span>
               </div>
             ) : <p className="mt-4 rounded-lg bg-white p-3 text-xs text-slate-500">Set up the official ATI template to see it here.</p>}
-            {isManager && <button type="button" onClick={() => setOpen({ kind: 'document-template' })} className={`${primaryButton} mt-5 w-full`}>＋ Create New Template</button>}
+            {isManager && <Button type="button" onClick={() => setOpen({ kind: 'document-template' })} variant="primary" className="mt-5 w-full">＋ Create New Template</Button>}
           </aside>
         </div>
       </section>
@@ -268,13 +269,13 @@ export function ReportManager() {
                     <p className="text-xs text-slate-500">{when(version.createdAt)}{version.isActive ? ' · Active' : ''}</p>
                   </div>
                   {!version.isActive && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setOpen({ kind: 'restore-template', template: version })}
-                      className={secondaryButton}
+                      variant="secondary"
                     >
                       Restore as active
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}
@@ -300,14 +301,14 @@ export function ReportManager() {
           </select>
         </div>
         <RecordStatusFilter value={status} onChange={(value) => changeFilter(() => setStatus(value))} />
-        {filtered && <div className="flex items-end"><button onClick={() => changeFilter(() => { setYear(''); setQuarter(''); setStatus('active'); })} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="flex items-end"><Button onClick={() => changeFilter(() => { setYear(''); setQuarter(''); setStatus('active'); })} variant="secondary">Clear filters</Button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading reports...</p>}
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
 
@@ -371,9 +372,9 @@ export function ReportManager() {
                       <td className="p-3">{r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}</td>
                       <td className="p-3 align-middle">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          <button onClick={() => setOpen({ kind: 'download', record: r })} className={primaryButton} aria-label={`Download ${label}`}>Download</button>
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive ${label}`}>Archive</button>}
-                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${label}`}>Unarchive</button>}
+                          <Button onClick={() => setOpen({ kind: 'download', record: r })} variant="primary" aria-label={`Download ${label}`}>Download</Button>
+                          {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${label}`}>Archive</Button>}
+                          {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${label}`}>Unarchive</Button>}
                         </div>
                       </td>
                     </tr>

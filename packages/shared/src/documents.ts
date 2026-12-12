@@ -2,9 +2,8 @@ import { z } from 'zod';
 import { isValidIsoDate, todayInManila } from './farm.js';
 import { recordStatusFilterSchema, recordStatusSchema } from './status.js';
 
-/** A photo may be up to 10 MB when picked (it is shrunk before saving); a PDF may be 5 MB. */
+/** A JPEG or PNG photo may be up to 10 MB when picked (it is shrunk before saving). */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-export const MAX_STORED_BYTES = 5 * 1024 * 1024;
 
 const isoDate = z
   .string({ error: 'Enter a valid date.' })
@@ -28,7 +27,7 @@ export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
 
 /** The text boxes sent along with the file. */
 export const uploadFieldsSchema = z.object({
-  kind: documentKindSchema,
+  kind: z.literal('photo'),
   caption,
   documentDate: z.preprocess(blankTo(undefined), pastOrToday.optional()).transform((v) => v ?? todayInManila()),
   activityId: optionalUuid,

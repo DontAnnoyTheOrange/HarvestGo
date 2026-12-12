@@ -7,8 +7,15 @@ import { renderReportDocumentHtml } from './reports/documentRenderer.js';
 
 const data: ReportData = {
   from: '2025-04-01', to: '2025-06-30', categories: ['Rice', 'Vegetables', 'Fruits', 'Poultry', 'Livestock', 'Others'],
-  services: [{ serviceType: 'training', activities: 1, titles: ['Mushroom Cultivation Seminar'], male: 17, female: 44 }],
-  participantTypes: ['Farmers'], yield: [{ category: 'Vegetables', crop: 'Mushroom', kg: 30.986, pcs: 0 }],
+  services: [{ serviceType: 'training', activities: 1, titles: ['Mushroom Cultivation Seminar'], male: 25, female: 23 }],
+  participantTypes: ['Farmers', 'Agricultural Students', 'LGU Officials', 'Private Organizations'],
+  participants: [
+    { name: 'Farmers', male: 10, female: 5, total: 15 },
+    { name: 'Agricultural Students', male: 8, female: 12, total: 20 },
+    { name: 'LGU Officials', male: 3, female: 2, total: 5 },
+    { name: 'Private Organizations', male: 4, female: 4, total: 8 },
+  ],
+  yield: [{ category: 'Vegetables', crop: 'Mushroom', kg: 30.986, pcs: 0 }],
   cost: [], sales: [], income: [], issues: [],
 };
 
@@ -16,6 +23,8 @@ const data: ReportData = {
 describe.skipIf(!process.env.RUN_PDF_TESTS)('real PDF (needs the Chrome that Puppeteer downloads)', () => {
   it('makes the five-page long-bond landscape report', async () => {
     const html = renderReportHtml({ config: OFFICIAL_TEMPLATE_CONFIG, data, year: 2025, quarter: 2, photos: [], logoDataUri: null, generatedOn: '2025-07-01', fontCss: embeddedFontCss() });
+    for (const category of ['Farmers', 'Agricultural Students', 'LGU Officials', 'Private Organizations']) expect(html).toContain(category);
+    expect(html).toContain('<th class="num">25</th><th class="num">23</th><th class="num">48</th>');
     const renderer = new PdfRenderer();
     try {
       const pdf = await renderer.render({ html, ...pageDimensions(OFFICIAL_TEMPLATE_CONFIG.page), footerHtml: footerTemplate(OFFICIAL_TEMPLATE_CONFIG), margin: { ...PDF_MARGIN } });

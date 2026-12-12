@@ -1,10 +1,11 @@
 'use client';
 
+import { Button } from './Button';
 import { useState } from 'react';
 import { ROLE_LABELS } from '@harvestgo/shared';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { useCurrentUser } from './AppShell';
-import { primaryButton } from './Dialog';
+
 
 export function SettingsWorkspace() {
   const user = useCurrentUser();
@@ -31,13 +32,13 @@ export function SettingsWorkspace() {
       <section aria-labelledby="settings-password" className="rounded-xl border-2 border-leaf-100 bg-white p-5">
         <h2 id="settings-password" className="text-xl font-semibold text-leaf-900">Password</h2>
         <p className="mt-2 text-sm text-leaf-900/70">Change the password used to sign in to HarvestGo.</p>
-        <button
+        <Button
           type="button"
           onClick={() => { setNotice(null); setChangePasswordOpen(true); }}
-          className={`${primaryButton} mt-4`}
+          variant="primary" className="mt-4"
         >
           Change password
-        </button>
+        </Button>
       </section>
       {changePasswordOpen && (
         <ChangePasswordDialog

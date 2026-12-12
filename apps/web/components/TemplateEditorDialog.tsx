@@ -1,10 +1,11 @@
 'use client';
 
+import { Button } from './Button';
 import { useMemo, useState } from 'react';
 import { z } from 'zod';
 import { OFFICIAL_TEMPLATE_CONFIG, reportTemplateConfigSchema, type ReportTemplateConfig } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 function fieldClass(hasError: boolean) {
   return `${inputClass} ${hasError ? 'border-red-600' : ''}`;
@@ -124,8 +125,8 @@ export function TemplateEditorDialog({
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="button" onClick={() => void submit()} disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Save changes'}</button>
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="button" onClick={() => void submit()} disabled={busy} variant="primary">{busy ? 'Saving...' : 'Save changes'}</Button>
         </div>
       </div>
     </Dialog>

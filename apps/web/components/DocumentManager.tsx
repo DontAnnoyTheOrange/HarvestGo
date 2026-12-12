@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useState } from 'react';
 import {
   DOCUMENT_KINDS, DOCUMENT_KIND_LABELS, DOCUMENT_SORTS, activityListSchema, documentListSchema,
@@ -10,7 +11,7 @@ import { showDate } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { inputClass, primaryButton, secondaryButton } from './Dialog';
+import { inputClass } from './Dialog';
 import { DocumentEditDialog } from './DocumentEditDialog';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
 import { DocumentReplaceDialog } from './DocumentReplaceDialog';
@@ -90,9 +91,9 @@ export function DocumentManager() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold text-leaf-700">Documentation</h1>
-          <p className="text-leaf-900/70">Supporting files and photos for the report (ATI report Section G). Files are private.</p>
+          <p className="text-leaf-900/70">Private report photos (ATI report Section G). Historical supporting files remain available.</p>
         </div>
-        <button onClick={() => setOpen({ kind: 'upload' })} className={primaryButton}>Upload file</button>
+        <Button onClick={() => setOpen({ kind: 'upload' })} variant="primary">Upload photo</Button>
       </div>
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
@@ -129,21 +130,21 @@ export function DocumentManager() {
             {DOCUMENT_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
         </div>
-        {filtered && <div className="sm:col-span-2 lg:col-span-6"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="sm:col-span-2 lg:col-span-6"><Button onClick={clearFilters} variant="secondary">Clear filters</Button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading files...</p>}
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {status === 'archived' ? <p>No archived documents.</p> : filtered ? (<><p>No files match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
-            : (<><p>No files uploaded yet.</p><button onClick={() => setOpen({ kind: 'upload' })} className={`${primaryButton} mt-3`}>Upload the first file</button></>)}
+          {status === 'archived' ? <p>No archived documents.</p> : filtered ? (<><p>No files match these filters.</p><Button onClick={clearFilters} variant="secondary" className="mt-3">Clear filters</Button></>)
+            : (<><p>No files uploaded yet.</p><Button onClick={() => setOpen({ kind: 'upload' })} variant="primary" className="mt-3">Upload the first file</Button></>)}
         </div>
       )}
 

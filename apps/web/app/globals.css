@@ -8,6 +8,14 @@
   --color-leaf-900: #14532d;
   --color-soil-50: #f5f7f4;
   --color-soft-green: #dcfce7;
+  --color-button-primary: #228b3b;
+  --color-button-primary-hover: #14532d;
+  --color-button-danger: #b91c1c;
+  --color-button-danger-hover: #991b1b;
+  --color-button-secondary: #f1f5f9;
+  --color-button-secondary-hover: #e2e8f0;
+  --color-button-outline-border: #cbd5e1;
+  --color-button-outline-hover: #f8fafc;
 }
 
 html {

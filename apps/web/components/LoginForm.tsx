@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
@@ -78,11 +79,12 @@ export function LoginForm() {
             aria-describedby={fieldErrors.password ? 'password-error' : undefined}
             className={`${inputClass} pr-11`}
           />
-          <button
+          <Button
             type="button"
             onClick={() => setShowPassword((s) => !s)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
             aria-pressed={showPassword}
+            variant="unstyled"
             className="absolute inset-y-0 right-0 flex items-center justify-center bg-transparent px-3 text-gray-500 hover:text-gray-700 focus:outline-none"
           >
             {showPassword ? (
@@ -96,17 +98,18 @@ export function LoginForm() {
                 <circle cx="12" cy="12" r="3" />
               </svg>
             )}
-          </button>
+          </Button>
         </div>
         {fieldErrors.password && <p id="password-error" className="mt-1 text-sm text-red-700">{fieldErrors.password}</p>}
       </div>
 
-      <button
+      <Button
         type="submit" disabled={submitting}
-        className="w-full rounded-lg bg-leaf-700 px-4 py-3 font-semibold text-white hover:bg-leaf-900 focus:outline-none focus:ring-4 focus:ring-leaf-600/40 disabled:opacity-60"
+        variant="primary"
+        className="w-full"
       >
         {submitting ? 'Logging in...' : 'Log in'}
-      </button>
+      </Button>
     </form>
   );
 }

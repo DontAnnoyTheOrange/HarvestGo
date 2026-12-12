@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useState } from 'react';
 import {
   MONEY_SORTS, SALE_TYPES, SALE_TYPE_LABELS, saleListSchema,
@@ -10,7 +11,7 @@ import { amount3, peso, showDate } from '@/lib/format';
 import { useCrops } from '@/lib/useCrops';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { inputClass } from './Dialog';
 import { Pagination } from './Pagination';
 import { SaleFormDialog } from './SaleFormDialog';
 import { RecordTabs } from './RecordTabs';
@@ -85,7 +86,7 @@ export function SaleManager() {
           <h1 className="text-3xl font-bold text-leaf-700">Sales</h1>
           <p className="text-leaf-900/70">Raw produce and value-added sales (ATI report Sections C and D).</p>
         </div>
-        <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Record sale</button>
+        <Button onClick={() => setOpen({ kind: 'create' })} variant="primary">Record sale</Button>
       </div>
 
       <RecordTabs active="sales" />
@@ -124,27 +125,27 @@ export function SaleManager() {
             {MONEY_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
         </div>
-        {filtered && <div className="sm:col-span-2 lg:col-span-7"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="sm:col-span-2 lg:col-span-7"><Button onClick={clearFilters} variant="secondary">Clear filters</Button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading sales...</p>}
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {status === 'archived' ? <p>No archived sales records.</p> : filtered ? (<><p>No sales match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
-            : (<><p>No sales recorded yet.</p><button onClick={() => setOpen({ kind: 'create' })} className={`${primaryButton} mt-3`}>Record the first sale</button></>)}
+          {status === 'archived' ? <p>No archived sales records.</p> : filtered ? (<><p>No sales match these filters.</p><Button onClick={clearFilters} variant="secondary" className="mt-3">Clear filters</Button></>)
+            : (<><p>No sales recorded yet.</p><Button onClick={() => setOpen({ kind: 'create' })} variant="primary" className="mt-3">Record the first sale</Button></>)}
         </div>
       )}
 
       {load.status === 'ready' && load.data.total > 0 && (
         <>
-          <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
+          <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
             <table className="w-full min-w-[52rem] text-left text-sm">
               <caption className="sr-only">Sales</caption>
               <thead className="bg-leaf-50">
@@ -179,9 +180,9 @@ export function SaleManager() {
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3 align-middle">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={primaryButton} aria-label={`Edit ${label}`}>Edit</button>}
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive ${label}`}>Archive</button>}
-                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${label}`}>Unarchive</button>}
+                          {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit ${label}`}>Edit</Button>}
+                          {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${label}`}>Archive</Button>}
+                          {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${label}`}>Unarchive</Button>}
                         </div>
                       </td>
                     </tr>
@@ -189,6 +190,36 @@ export function SaleManager() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="grid gap-3 xl:hidden">
+            {load.data.records.map((r) => {
+              const canEdit = isManager || r.createdBy === me.id;
+              const label = `${r.productName ?? r.cropName} sale of ${showDate(r.saleDate)}`;
+              return (
+                <article key={r.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{r.productName ?? r.cropName}</p>
+                      <p className="text-xs text-leaf-900/60">{r.cropName} · {r.categoryName}</p>
+                    </div>
+                    <p className="text-sm">{showDate(r.saleDate)}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div><dt className="text-xs text-leaf-900/60">Type</dt><dd>{SALE_TYPE_LABELS[r.saleType]}</dd></div>
+                    <div><dt className="text-xs text-leaf-900/60">Amount</dt><dd className="font-medium">{peso.format(r.amount)}</dd></div>
+                    {r.quantity !== null && r.unit !== null && <div><dt className="text-xs text-leaf-900/60">Quantity</dt><dd>{amount3.format(r.quantity)} {r.unit}</dd></div>}
+                    <div><dt className="text-xs text-leaf-900/60">Recorded by</dt><dd className="break-words">{r.createdByName}</dd></div>
+                  </dl>
+                  {r.harvestId && <p className="text-xs text-leaf-900/60">Linked to harvest</p>}
+                  {r.status === 'archived' && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span>}
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-leaf-100 pt-3">
+                    {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit ${label}`}>Edit</Button>}
+                    {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${label}`}>Archive</Button>}
+                    {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${label}`}>Unarchive</Button>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
           <Pagination page={page} totalPages={totalPages} total={load.data.total} noun="sale" onPage={setPage} />
         </>

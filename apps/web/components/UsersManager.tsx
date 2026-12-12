@@ -1,11 +1,12 @@
 'use client';
 
+import { Button } from './Button';
 import { useCallback, useEffect, useState } from 'react';
 import { ROLE_LABELS, managedUserSchema, type ManagedUser } from '@harvestgo/shared';
 import { z } from 'zod';
 import { apiFetch } from '@/lib/api';
 import { useCurrentUser } from './AppShell';
-import { primaryButton, secondaryButton } from './Dialog';
+
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { UserFormDialog } from './UserFormDialog';
 
@@ -46,7 +47,7 @@ export function UsersManager() {
           <h1 className="text-3xl font-bold text-leaf-700">Users</h1>
           <p className="text-leaf-900/70">Create accounts, change roles, switch accounts off, and reset passwords.</p>
         </div>
-        <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Add user</button>
+        <Button onClick={() => setOpen({ kind: 'create' })} variant="primary">Add user</Button>
       </div>
 
       {notice && (
@@ -57,7 +58,7 @@ export function UsersManager() {
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => void refresh()} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => void refresh()} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
       {load.status === 'ready' && load.users.length === 0 && <p>No users yet.</p>}
@@ -87,8 +88,8 @@ export function UsersManager() {
                   </td>
                   <td className="p-3 align-middle">
                     <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                      <button onClick={() => setOpen({ kind: 'edit', user: u })} className={primaryButton} aria-label={`Edit ${u.fullName}`}>Edit</button>
-                      <button onClick={() => setOpen({ kind: 'reset', user: u })} className={secondaryButton} aria-label={`Reset password for ${u.fullName}`}>Reset password</button>
+                      <Button onClick={() => setOpen({ kind: 'edit', user: u })} variant="outline" aria-label={`Edit ${u.fullName}`}>Edit</Button>
+                      <Button onClick={() => setOpen({ kind: 'reset', user: u })} variant="secondary" aria-label={`Reset password for ${u.fullName}`}>Reset password</Button>
                     </div>
                   </td>
                 </tr>

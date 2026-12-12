@@ -1,10 +1,11 @@
 'use client';
 
+import { Button } from './Button';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import { resetPasswordSchema, type ManagedUser } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 export function ResetPasswordDialog({ user, onSaved, onClose }: { user: ManagedUser; onSaved: (m: string) => void; onClose: () => void }) {
   const [password, setPassword] = useState('');
@@ -50,8 +51,8 @@ export function ResetPasswordDialog({ user, onSaved, onClose }: { user: ManagedU
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show passwords</label>
         <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Set new password'}</button>
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Saving...' : 'Set new password'}</Button>
         </div>
       </form>
     </Dialog>

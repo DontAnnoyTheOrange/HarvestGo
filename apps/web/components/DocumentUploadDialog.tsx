@@ -1,31 +1,26 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { z } from 'zod';
-import {
-  DOCUMENT_KINDS, DOCUMENT_KIND_LABELS, MAX_STORED_BYTES, MAX_UPLOAD_BYTES, activityListSchema, todayInManila, uploadFieldsSchema,
-  type DocumentKind,
-} from '@harvestgo/shared';
+import { MAX_UPLOAD_BYTES, activityListSchema, todayInManila, uploadFieldsSchema } from '@harvestgo/shared';
 import { ApiRequestError } from '@/lib/api';
 import { apiUpload } from '@/lib/apiUpload';
 import { showDate } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
-type Field = 'file' | 'kind' | 'caption' | 'documentDate' | 'activityId';
+type Field = 'file' | 'caption' | 'documentDate' | 'activityId';
 const mb = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
 
 /** A quick look at the file's name/type to help the person early. The server checks the real contents. */
-function looksLike(file: File): 'image' | 'pdf' | 'other' {
+function isSupportedImage(file: File): boolean {
   const name = file.name.toLowerCase();
-  if (file.type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
-  if (['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/.test(name)) return 'image';
-  return 'other';
+  return ['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/.test(name);
 }
 
 export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: string) => void; onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const [kind, setKind] = useState<DocumentKind>('photo');
   const [caption, setCaption] = useState('');
   const [documentDate, setDocumentDate] = useState(todayInManila());
   const [activityId, setActivityId] = useState('');
@@ -34,33 +29,21 @@ export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: 
   const [busy, setBusy] = useState(false);
   const activities = useApi('/activities?pageSize=100&status=all&sort=date_desc', activityListSchema);
 
-  const type = file ? looksLike(file) : null;
-
-  // A small preview of the chosen photo (made on this computer; nothing is sent yet).
-  const previewUrl = useMemo(() => (file && type === 'image' ? URL.createObjectURL(file) : null), [file, type]);
+  const previewUrl = useMemo(() => (file && isSupportedImage(file) ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-
-  function chooseFile(next: File | null) {
-    setFile(next);
-    setErrors((e) => ({ ...e, file: undefined }));
-    if (next && looksLike(next) === 'pdf') setKind('supporting_document'); // a PDF can only be a supporting document
-  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
     const next: Partial<Record<Field, string>> = {};
-
-    // Quick checks on the screen. The server checks again, and also looks inside the file.
-    if (!file) next.file = 'Choose a file to upload.';
-    else if (type === 'other') next.file = 'Use a JPEG or PNG photo, or a PDF.';
+    if (!file) next.file = 'Choose a photo to upload.';
+    else if (!isSupportedImage(file)) next.file = 'Choose a JPEG or PNG photo.';
     else if (file.size > MAX_UPLOAD_BYTES) next.file = `That file is too large. The limit is ${mb(MAX_UPLOAD_BYTES)}.`;
-    else if (type === 'pdf' && file.size > MAX_STORED_BYTES) next.file = `A PDF can be at most ${mb(MAX_STORED_BYTES)}.`;
 
-    const fields = uploadFieldsSchema.safeParse({ kind, caption, documentDate, activityId });
+    const fields = uploadFieldsSchema.safeParse({ kind: 'photo', caption, documentDate, activityId });
     if (!fields.success) {
       const f = z.flattenError(fields.error).fieldErrors as Record<string, string[] | undefined>;
-      for (const k of ['kind', 'caption', 'documentDate', 'activityId'] as const) if (f[k]?.[0]) next[k] = f[k]?.[0];
+      for (const k of ['caption', 'documentDate', 'activityId'] as const) if (f[k]?.[0]) next[k] = f[k][0];
     }
     setErrors(next);
     if (Object.keys(next).length > 0 || !file || !fields.success) return;
@@ -70,15 +53,15 @@ export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: 
     form.append('caption', fields.data.caption ?? '');
     form.append('documentDate', fields.data.documentDate);
     form.append('activityId', fields.data.activityId ?? '');
-    form.append('file', file); // the file goes last
+    form.append('file', file);
     setBusy(true);
     try {
       await apiUpload('/documents', form);
-      onSaved(type === 'image' ? 'Photo uploaded (shrunk to save space).' : 'File uploaded.');
+      onSaved('Photo uploaded (shrunk to save space).');
     } catch (err) {
       if (err instanceof ApiRequestError) {
         const d = err.details ?? {};
-        setErrors({ kind: d.kind?.[0], caption: d.caption?.[0], documentDate: d.documentDate?.[0], activityId: d.activityId?.[0] });
+        setErrors({ file: d.file?.[0], caption: d.caption?.[0], documentDate: d.documentDate?.[0], activityId: d.activityId?.[0] });
         setFormError(err.message);
       } else setFormError('Something went wrong. Please try again.');
       setBusy(false);
@@ -89,20 +72,21 @@ export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: 
   const err = (id: Field) => (errors[id] ? <p id={`${id}-error`} className="mt-1 text-sm text-red-700">{errors[id]}</p> : null);
 
   return (
-    <Dialog title="Upload a photo or document" onClose={onClose}>
+    <Dialog title="Upload a photo" onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-4">
         {formError && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900">{formError}</p>}
 
         <div>
-          <label htmlFor="file" className="block text-sm font-semibold">File *</label>
+          <label htmlFor="file" className="block text-sm font-semibold">Photo *</label>
           <input
-            id="file" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
-            onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
+            id="file" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              setErrors((previous) => ({ ...previous, file: undefined }));
+            }}
             className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-leaf-100 file:px-3 file:py-1 file:font-semibold`} {...a11y('file')}
           />
-          <p className="mt-1 text-xs text-leaf-900/70">
-            JPEG or PNG photos (up to {mb(MAX_UPLOAD_BYTES)}, shrunk automatically) or PDFs (up to {mb(MAX_STORED_BYTES)}).
-          </p>
+          <p className="mt-1 text-xs text-leaf-900/70">JPEG or PNG only (up to {mb(MAX_UPLOAD_BYTES)}; images are shrunk automatically).</p>
           {err('file')}
           {previewUrl && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -110,14 +94,9 @@ export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: 
           )}
         </div>
 
-        <div>
-          <label htmlFor="kind" className="block text-sm font-semibold">What is it? *</label>
-          <select id="kind" value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)} disabled={type === 'pdf'} className={`${inputClass} disabled:bg-leaf-50`} {...a11y('kind')}>
-            {DOCUMENT_KINDS.map((k) => <option key={k} value={k}>{DOCUMENT_KIND_LABELS[k]}</option>)}
-          </select>
-          {type === 'pdf' && <p className="mt-1 text-xs text-leaf-900/70">A PDF is always a supporting document.</p>}
-          {err('kind')}
-        </div>
+        <p className="rounded-lg bg-leaf-50 p-3 text-sm">
+          <span className="font-semibold">What is it?</span> Photo (for the report)
+        </p>
 
         <div>
           <label htmlFor="caption" className="block text-sm font-semibold">Caption (optional)</label>
@@ -146,9 +125,9 @@ export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: 
           Photos can show identifiable people. Make sure the people shown agree to it before you upload.
         </p>
 
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Uploading...' : 'Upload'}</button>
+        <div className="flex flex-col-reverse justify-end gap-3 pt-2 sm:flex-row">
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Uploading...' : 'Upload'}</Button>
         </div>
       </form>
     </Dialog>

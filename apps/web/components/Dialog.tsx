@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { buttonStyles } from './Button';
 
 /**
  * A pop-up box built on the browser's own <dialog>, which already handles
@@ -36,7 +37,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref} onClose={onClose} aria-labelledby={titleId}
-      className={`m-auto w-full ${className} rounded-2xl border-2 border-leaf-100 bg-white p-0 text-leaf-900 backdrop:bg-black/50`}
+      className={`m-auto max-h-[calc(100vh-2rem)] max-h-[calc(100dvh-2rem)] w-full ${className} overflow-y-auto rounded-2xl border-2 border-leaf-100 bg-white p-0 text-leaf-900 backdrop:bg-black/50`}
     >
       {content}
     </dialog>
@@ -45,9 +46,7 @@ export function Dialog({
 
 export const inputClass =
   'mt-1 block w-full rounded-lg border-2 border-leaf-100 bg-white px-3 py-2 text-base focus:border-leaf-600 focus:outline-none focus:ring-2 focus:ring-leaf-600/30 aria-[invalid=true]:border-red-600';
-export const primaryButton =
-  'inline-flex min-h-10 items-center justify-center rounded-lg bg-leaf-700 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-leaf-900 active:bg-leaf-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-leaf-600/40 disabled:cursor-not-allowed disabled:opacity-55';
-export const secondaryButton =
-  'inline-flex min-h-10 items-center justify-center rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-200 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-400/35 disabled:cursor-not-allowed disabled:opacity-55';
-export const destructiveButton =
-  'inline-flex min-h-10 items-center justify-center rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition-colors duration-150 hover:bg-red-100 active:bg-red-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-500/30 disabled:cursor-not-allowed disabled:opacity-55';
+export const primaryButton = buttonStyles.primary;
+export const secondaryButton = buttonStyles.secondary;
+export const destructiveButton = buttonStyles.danger;
+export const outlineButton = buttonStyles.outline;

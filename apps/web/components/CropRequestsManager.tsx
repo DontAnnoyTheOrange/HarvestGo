@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useMemo, useState } from 'react';
 import { z } from 'zod';
 import {
@@ -12,7 +13,7 @@ import { useApi } from '@/lib/useApi';
 import { useCrops } from '@/lib/useCrops';
 import { inventoryErrorMessage } from '@/lib/inventoryError';
 import { useCurrentUser } from './AppShell';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 const labels: Record<CropRequestStatus, string> = {
   pending: 'Pending',
@@ -40,6 +41,9 @@ export function CropRequestsManager() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [cropId, setCropId] = useState('');
+  const [cropQuery, setCropQuery] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState<Unit>('kg');
   const [reason, setReason] = useState('');
@@ -60,6 +64,40 @@ export function CropRequestsManager() {
     value === 'pcs' ? record.availablePieces : record.availableGrams / (value === 'kg' ? 1000 : 1);
   const availableText = (record: NonNullable<typeof selectedStock>, value: Unit) =>
     `${availableForUnit(record, value).toLocaleString('en-PH', { maximumFractionDigits: 3 })} ${value}`;
+  const matchingCrops = crops.state.status === 'ready'
+    ? crops.state.items.filter((crop) => crop.name.toLocaleLowerCase().includes(cropQuery.trim().toLocaleLowerCase()))
+    : [];
+  const selectableCrops = matchingCrops.filter((crop) => {
+    if (stock.state.status !== 'ready') return false;
+    const available = stock.state.data.records.find((record) => record.cropId === crop.id);
+    return !!available && (available.availableGrams > 0 || available.availablePieces > 0);
+  });
+  const activeCrop = selectableCrops[activeSuggestion];
+
+  function chooseCrop(nextId: string) {
+    const nextCrop = crops.state.status === 'ready' ? crops.state.items.find((crop) => crop.id === nextId) : undefined;
+    if (!nextCrop) return;
+    const nextStock = stock.state.status === 'ready'
+      ? stock.state.data.records.find((record) => record.cropId === nextId)
+      : undefined;
+    if (!nextStock || (nextStock.availableGrams <= 0 && nextStock.availablePieces <= 0)) return;
+
+    setCropId(nextId);
+    setCropQuery(nextCrop.name);
+    setSuggestionsOpen(false);
+    setActiveSuggestion(-1);
+    setFieldErrors((previous) => {
+      const next = { ...previous };
+      delete next.cropId;
+      delete next.quantity;
+      delete next.unit;
+      return next;
+    });
+    const choices = UNITS.filter((value) => value === 'pcs'
+      ? nextStock.availablePieces > 0
+      : nextStock.availableGrams > 0);
+    if (choices.length > 0) setUnit(choices.includes('kg') ? 'kg' : choices[0]!);
+  }
 
   async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,6 +124,7 @@ export function CropRequestsManager() {
       });
       setCreating(false);
       setCropId('');
+      setCropQuery('');
       setQuantity('1');
       setReason('');
       setFieldErrors({});
@@ -127,13 +166,13 @@ export function CropRequestsManager() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Crop Requests</h1>
           <p className="mt-1 text-sm text-slate-600">Request crops and track approval from the farm manager.</p>
         </div>
-        <button
+        <Button
           onClick={() => setCreating(true)}
           disabled={crops.state.status !== 'ready' || stock.state.status !== 'ready' || crops.state.items.length === 0}
-          className={primaryButton}
+          variant="primary"
         >
           New request
-        </button>
+        </Button>
       </header>
 
       {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-900">{notice}</p>}
@@ -141,14 +180,15 @@ export function CropRequestsManager() {
 
       <nav aria-label="Request status" className="flex flex-wrap gap-2">
         {(['all', ...CROP_REQUEST_STATUSES] as const).map((value) => (
-          <button
+          <Button
             key={value}
             onClick={() => setFilter(value)}
             aria-pressed={filter === value}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${filter === value ? 'bg-soft-green text-leaf-900' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
+            variant="unstyled"
+            className={`min-h-9 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${filter === value ? 'border-slate-300 bg-slate-200 text-slate-900' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
           >
             {value === 'all' ? 'All requests' : labels[value]}
-          </button>
+          </Button>
         ))}
       </nav>
 
@@ -157,13 +197,13 @@ export function CropRequestsManager() {
       {requests.state.status === 'error' && (
         <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
           Could not load crop requests. Check your connection, then retry.
-          <button onClick={requests.reload} className="ml-2 underline">Try again</button>
+          <Button onClick={requests.reload} variant="secondary" className="ml-2">Try again</Button>
         </div>
       )}
       {stock.state.status === 'error' && (
         <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
           Could not load available crop stock. Ask the General Manager to verify that migration 0009 is installed, then retry.
-          <button onClick={stock.reload} className="ml-2 underline">Try again</button>
+          <Button onClick={stock.reload} variant="secondary" className="ml-2">Try again</Button>
         </div>
       )}
       {requests.state.status === 'ready' && records.length === 0 && (
@@ -195,8 +235,8 @@ export function CropRequestsManager() {
                   return <p className="text-sm text-slate-600">Available now: <strong>{Math.max(0, available).toLocaleString('en-PH', { maximumFractionDigits: 3 })} {record.unit}</strong></p>;
                 })()}
                 <div className="ml-auto flex gap-2">
-                  <button onClick={() => void review(record, 'rejected')} disabled={busyId !== null} className={secondaryButton}>Reject</button>
-                  <button onClick={() => void review(record, 'approved')} disabled={busyId !== null} className={primaryButton}>{busyId === record.id ? 'Reviewing...' : 'Approve'}</button>
+                  <Button onClick={() => void review(record, 'rejected')} disabled={busyId !== null} variant="danger">Reject</Button>
+                  <Button onClick={() => void review(record, 'approved')} disabled={busyId !== null} variant="primary">{busyId === record.id ? 'Reviewing...' : 'Approve'}</Button>
                 </div>
               </div>
             )}
@@ -209,12 +249,23 @@ export function CropRequestsManager() {
           <form onSubmit={(event) => void submitRequest(event)} noValidate className="space-y-4">
             <div>
               <label htmlFor="request-crop" className="block text-sm font-medium">Crop</label>
-              <select
+              <input
                 id="request-crop"
-                value={cropId}
+                type="text"
+                role="combobox"
+                autoComplete="off"
+                value={cropQuery}
+                placeholder="Search registered crops"
+                aria-autocomplete="list"
+                aria-expanded={suggestionsOpen}
+                aria-controls="request-crop-options"
+                aria-activedescendant={suggestionsOpen && activeCrop ? `request-crop-option-${activeCrop.id}` : undefined}
+                onFocus={() => setSuggestionsOpen(true)}
                 onChange={(event) => {
-                  const nextId = event.target.value;
-                  setCropId(nextId);
+                  setCropQuery(event.target.value);
+                  setCropId('');
+                  setSuggestionsOpen(true);
+                  setActiveSuggestion(-1);
                   setFieldErrors((previous) => {
                     const next = { ...previous };
                     delete next.cropId;
@@ -222,42 +273,76 @@ export function CropRequestsManager() {
                     delete next.unit;
                     return next;
                   });
-                  const nextCrop = crops.state.status === 'ready' ? crops.state.items.find((crop) => crop.id === nextId) : undefined;
-                  const nextStock = stock.state.status === 'ready'
-                    ? stock.state.data.records.find((record) => record.cropId === nextId)
-                    : undefined;
-                  const choices = nextStock
-                    ? UNITS.filter((value) => value === 'pcs'
-                      ? nextStock.availablePieces > 0
-                      : nextStock.availableGrams > 0)
-                    : [];
-                  if (choices.length > 0) setUnit(choices.includes('kg') ? 'kg' : choices[0]!);
                 }}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown' && selectableCrops.length > 0) {
+                    event.preventDefault();
+                    setSuggestionsOpen(true);
+                    setActiveSuggestion((index) => index < 0 ? 0 : (index + 1) % selectableCrops.length);
+                  } else if (event.key === 'ArrowUp' && selectableCrops.length > 0) {
+                    event.preventDefault();
+                    setSuggestionsOpen(true);
+                    setActiveSuggestion((index) => index < 0 ? selectableCrops.length - 1 : (index - 1 + selectableCrops.length) % selectableCrops.length);
+                  } else if (event.key === 'Enter' && suggestionsOpen && activeCrop) {
+                    event.preventDefault();
+                    chooseCrop(activeCrop.id);
+                  } else if (event.key === 'Escape' && suggestionsOpen) {
+                    event.preventDefault();
+                    setSuggestionsOpen(false);
+                  }
+                }}
+                onBlur={() => setSuggestionsOpen(false)}
                 className={inputClass}
                 aria-invalid={!!fieldErrors.cropId}
                 aria-describedby={fieldErrors.cropId ? 'request-crop-error' : 'request-crop-hint'}
-              >
-                <option value="">Choose a crop</option>
-                {crops.state.status === 'ready' && crops.state.items.map((crop) => (
-                  <option
-                    key={crop.id}
-                    value={crop.id}
-                    disabled={stock.state.status !== 'ready' || !stock.state.data.records.some((record) =>
-                      record.cropId === crop.id && (record.availableGrams > 0 || record.availablePieces > 0))}
-                  >
-                    {crop.name} - {crop.categoryName}
-                    {stock.state.status === 'ready' && (() => {
-                      const available = stock.state.data.records.find((record) => record.cropId === crop.id);
-                      if (!available || (available.availableGrams <= 0 && available.availablePieces <= 0)) return ' — no stock available; record a harvest first';
-                      const options = [
-                        ...(available.availableGrams > 0 ? [`${(available.availableGrams / 1000).toLocaleString('en-PH', { maximumFractionDigits: 3 })} kg`] : []),
-                        ...(available.availablePieces > 0 ? [`${available.availablePieces.toLocaleString('en-PH', { maximumFractionDigits: 3 })} pcs`] : []),
-                      ];
-                      return ` — ${options.join(', ')} available`;
-                    })()}
-                  </option>
-                ))}
-              </select>
+              />
+              {suggestionsOpen && (
+                <ul id="request-crop-options" role="listbox" aria-label="Registered crops" className="mt-1 max-h-56 overflow-y-auto rounded-lg border-2 border-leaf-100 bg-white shadow-lg">
+                  {matchingCrops.length === 0 ? (
+                    <li className="px-3 py-2 text-sm text-slate-600">No matching crops found.</li>
+                  ) : matchingCrops.map((crop) => {
+                    const available = stock.state.status === 'ready'
+                      ? stock.state.data.records.find((record) => record.cropId === crop.id)
+                      : undefined;
+                    const hasStock = !!available && (available.availableGrams > 0 || available.availablePieces > 0);
+                    const stockLabels = available ? [
+                      ...(available.availableGrams > 0 ? [`${(available.availableGrams / 1000).toLocaleString('en-PH', { maximumFractionDigits: 3 })} kg`] : []),
+                      ...(available.availablePieces > 0 ? [`${available.availablePieces.toLocaleString('en-PH', { maximumFractionDigits: 3 })} pcs`] : []),
+                    ] : [];
+                    const matchingIndex = selectableCrops.findIndex((item) => item.id === crop.id);
+                    const query = cropQuery.trim();
+                    const matchIndex = crop.name.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
+                    const name = query && matchIndex >= 0 ? (
+                      <>
+                        {crop.name.slice(0, matchIndex)}
+                        <strong>{crop.name.slice(matchIndex, matchIndex + query.length)}</strong>
+                        {crop.name.slice(matchIndex + query.length)}
+                      </>
+                    ) : crop.name;
+                    return (
+                      <li key={crop.id} role="presentation">
+                        <Button
+                          id={`request-crop-option-${crop.id}`}
+                          type="button"
+                          role="option"
+                          aria-selected={crop.id === activeCrop?.id}
+                          disabled={!hasStock}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onMouseEnter={() => { if (matchingIndex >= 0) setActiveSuggestion(matchingIndex); }}
+                          onClick={() => chooseCrop(crop.id)}
+                          variant="unstyled"
+                          className={`block min-h-0 w-full rounded-none px-3 py-2 text-left text-sm ${matchingIndex >= 0 && crop.id === activeCrop?.id ? 'bg-slate-100' : 'hover:bg-slate-50'} disabled:cursor-not-allowed disabled:opacity-60`}
+                        >
+                          <span className="block font-medium">{name}</span>
+                          <span className="block text-xs text-slate-600">
+                            {crop.categoryName} · {hasStock ? `${stockLabels.join(', ')} available` : 'Unavailable — no stock'}
+                          </span>
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               {fieldErrors.cropId && <p id="request-crop-error" className="mt-1 text-sm text-red-700">{fieldErrors.cropId}</p>}
               {!fieldErrors.cropId && <p id="request-crop-hint" className="mt-1 text-xs text-slate-600">Only units with harvested stock are available for selection.</p>}
             </div>
@@ -316,8 +401,8 @@ export function CropRequestsManager() {
             </label>
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setCreating(false)} className={secondaryButton}>Cancel</button>
-              <button type="submit" disabled={submitting || availableUnits.length === 0} className={primaryButton}>{submitting ? 'Submitting...' : 'Submit request'}</button>
+              <Button type="button" onClick={() => setCreating(false)} variant="secondary">Cancel</Button>
+              <Button type="submit" disabled={submitting || availableUnits.length === 0} variant="primary">{submitting ? 'Submitting...' : 'Submit request'}</Button>
             </div>
           </form>
         </Dialog>

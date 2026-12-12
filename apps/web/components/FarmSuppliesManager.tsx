@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useState } from 'react';
 import { z } from 'zod';
 import {
@@ -13,7 +14,7 @@ import { useApi } from '@/lib/useApi';
 import { useCrops } from '@/lib/useCrops';
 import { inventoryErrorMessage } from '@/lib/inventoryError';
 import { useCurrentUser } from './AppShell';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 type OpenDialog = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; supply: FarmSupplyRecord } | { kind: 'movement'; supply: FarmSupplyRecord };
 
@@ -114,7 +115,7 @@ export function FarmSuppliesManager() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Farm Supplies</h1>
           <p className="mt-1 text-sm text-slate-600">Monitor inventory, low-stock levels, and recent movements.</p>
         </div>
-        {isManager && <button onClick={() => openForm({ kind: 'create' })} className={primaryButton}>Add supply</button>}
+        {isManager && <Button onClick={() => openForm({ kind: 'create' })} variant="primary">Add supply</Button>}
       </header>
 
       {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-900">{notice}</p>}
@@ -124,7 +125,7 @@ export function FarmSuppliesManager() {
       {supplies.state.status === 'error' && (
         <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
           Could not load farm supplies. Check your connection, then retry.
-          <button onClick={supplies.reload} className="ml-2 underline">Try again</button>
+          <Button onClick={supplies.reload} variant="secondary" className="ml-2">Try again</Button>
         </div>
       )}
       {supplies.state.status === 'ready' && supplies.state.data.supplies.length === 0 && (
@@ -155,8 +156,8 @@ export function FarmSuppliesManager() {
                   {supply.quantity} <span className="text-sm font-medium text-slate-500">{supply.unit ?? 'unit not set'}</span>
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                  <button onClick={() => openForm({ kind: 'movement', supply })} className={primaryButton}>Record movement</button>
-                  {isManager && <button onClick={() => openForm({ kind: 'edit', supply })} className={secondaryButton}>Edit details</button>}
+                  <Button onClick={() => openForm({ kind: 'movement', supply })} variant="primary">Record movement</Button>
+                  {isManager && <Button onClick={() => openForm({ kind: 'edit', supply })} variant="secondary">Edit details</Button>}
                 </div>
               </article>
             );
@@ -366,8 +367,8 @@ function MovementFields({
 function DialogActions({ onCancel, busy, submit }: { onCancel: () => void; busy: boolean; submit: string }) {
   return (
     <div className="flex justify-end gap-2">
-      <button type="button" onClick={onCancel} disabled={busy} className={secondaryButton}>Cancel</button>
-      <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : submit}</button>
+      <Button type="button" onClick={onCancel} disabled={busy} variant="secondary">Cancel</Button>
+      <Button type="submit" disabled={busy} variant="primary">{busy ? 'Saving...' : submit}</Button>
     </div>
   );
 }

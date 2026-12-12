@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   activeTemplateSchema,
@@ -9,7 +10,7 @@ import {
   type ReportTemplateDocument,
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch, apiFetchBlob } from '@/lib/api';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 type TemplatePage = ReportTemplateDocument['pages'][number];
 type TemplateElement = TemplatePage['elements'][number];
@@ -33,7 +34,7 @@ type CanvasGesture = {
 
 const tableFields: Record<TableBinding, TableField[]> = {
   'report.services': ['serviceType', 'activities', 'titles', 'male', 'female'],
-  'report.participantTypes': ['name'],
+  'report.participantTypes': ['name', 'male', 'female', 'total'],
   'report.yield': ['category', 'crop', 'kg', 'pcs'],
   'report.cost': ['category', 'label', 'amount'],
   'report.sales': ['category', 'label', 'amount'],
@@ -817,8 +818,8 @@ export function DocumentTemplateEditor({
             {draftMessage && <p role="status" className="text-sm text-leaf-900/70">{draftMessage}</p>}
             {draftLoading && <p role="status" className="text-sm text-leaf-900/70">Checking for a saved draft…</p>}
             {draftLoadError && <p role="alert" className="text-sm text-red-800">{draftLoadError}</p>}
-            {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not load the published template. <button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} className="font-semibold underline">Retry</button></p>}
-            {draft && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfe8df] bg-white p-3 shadow-sm"><p className="text-sm"><span className="font-semibold">Saved draft:</span> {draft.document.name}</p><div className="flex gap-2"><button type="button" onClick={() => startFrom(draft.document)} className={primaryButton}>Resume saved draft</button><button type="button" onClick={() => void discardDraft()} disabled={busy} className={secondaryButton}>Discard draft</button></div></div>}
+            {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not load the published template. <Button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} variant="secondary">Retry</Button></p>}
+            {draft && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfe8df] bg-white p-3 shadow-sm"><p className="text-sm"><span className="font-semibold">Saved draft:</span> {draft.document.name}</p><div className="flex gap-2"><Button type="button" onClick={() => startFrom(draft.document)} variant="primary">Resume saved draft</Button><Button type="button" onClick={() => void discardDraft()} disabled={busy} variant="danger">Discard draft</Button></div></div>}
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <section aria-label="Template library" className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -833,18 +834,18 @@ export function DocumentTemplateEditor({
                   {([
                     ['all', 'All Templates'], ['mine', 'My Templates'], ['official', 'Official Templates'],
                   ] as const).map(([filter, label]) => (
-                    <button key={filter} type="button" aria-pressed={libraryFilter === filter} onClick={() => setLibraryFilter(filter)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${libraryFilter === filter ? 'bg-[#228b3b] text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-[#e8f5e9]'}`}>{label}</button>
+                    <Button key={filter} type="button" aria-pressed={libraryFilter === filter} onClick={() => setLibraryFilter(filter)} variant="unstyled" className={`min-h-9 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors ${libraryFilter === filter ? 'border-slate-300 bg-slate-200 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</Button>
                   ))}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {templateOptions.filter((option) => (libraryFilter === 'all' || option.type === libraryFilter) && option.name.toLowerCase().includes(librarySearch.toLowerCase())).map((option) => {
                     const blank = option.name === 'Blank flexible report';
                     return (
-                      <button key={option.name} type="button" disabled={option.type === 'official' && !officialTemplate} onClick={() => {
+                      <Button key={option.name} type="button" disabled={option.type === 'official' && !officialTemplate} onClick={() => {
                         if (document && !window.confirm('Replace the current unsaved design with this template?')) return;
                         const selected = option.type === 'official' ? officialTemplate : option.binding ? boundStarterDocument(option.name, option.binding) : blankDocument();
                         if (selected) startFrom(selected);
-                      }} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#228b3b] hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#228b3b] disabled:cursor-not-allowed disabled:opacity-55" aria-label={option.name}>
+                      }} variant="unstyled" className="group overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-leaf-600 disabled:cursor-not-allowed disabled:opacity-55" aria-label={option.name}>
                         <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[#eef3ee] p-4">
                           <div className="relative h-full w-[62%] overflow-hidden rounded-sm bg-white p-3 shadow-md transition group-hover:scale-[1.03]">
                             <div className="flex items-center gap-1 border-b border-[#e2e8e2] pb-2"><span className="h-3 w-3 rounded-full bg-[#228b3b]" /><span className="text-[6px] font-bold text-[#14532d]">HarvestGo</span></div>
@@ -864,7 +865,7 @@ export function DocumentTemplateEditor({
                           <span className="block font-semibold text-slate-900">{option.name}</span>
                           <span className="mt-1 block text-xs text-slate-500">{option.type === 'official' && !officialTemplate ? (officialTemplateName ? `${officialTemplateName} needs flexible-format conversion first.` : 'Loading published official template...') : option.description}</span>
                         </div>
-                      </button>
+                      </Button>
                     );
                   })}
                   {templateOptions.filter((option) => (libraryFilter === 'all' || option.type === libraryFilter) && option.name.toLowerCase().includes(librarySearch.toLowerCase())).length === 0 && <p className="col-span-full rounded-xl border border-dashed border-[#d5dfd5] p-8 text-center text-sm text-slate-500">No templates match your search.</p>}
@@ -874,16 +875,16 @@ export function DocumentTemplateEditor({
                 <h3 className="font-bold text-slate-900">Recent Templates</h3>
                 <p className="mt-1 text-xs text-slate-500">Pick up where you left off.</p>
                 {draft ? (
-                  <button type="button" onClick={() => startFrom(draft.document)} className="mt-4 flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#f3f7f3]">
+                  <Button type="button" onClick={() => startFrom(draft.document)} variant="unstyled" className="mt-4 flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-slate-50">
                     <span className="flex h-16 w-12 shrink-0 flex-col gap-1 rounded border border-[#e2e8e2] bg-white p-1 shadow-sm"><span className="h-1 w-3/4 bg-[#14532d]" /><span className="h-1 bg-[#e8f5e9]" /><span className="h-5 bg-cover bg-center" style={{ backgroundImage: "url('/kabutihanfarm.jpg')" }} /><span className="h-1 bg-slate-200" /></span>
                     <span className="min-w-0"><span className="block truncate text-sm font-semibold">{draft.document.name}</span><span className="block text-xs text-slate-500">Saved draft</span></span>
-                  </button>
+                  </Button>
                 ) : <p className="mt-4 rounded-lg bg-[#f7f9f7] p-3 text-xs text-slate-500">Your saved drafts will appear here.</p>}
-                <button type="button" onClick={() => startFrom(blankDocument())} className={`${primaryButton} mt-6 w-full`}>＋ Create New Template</button>
+                <Button type="button" onClick={() => startFrom(blankDocument())} variant="primary" className="mt-6 w-full">＋ Create New Template</Button>
                 <p className="mt-3 text-xs leading-5 text-slate-500">The preview uses a project image for design purposes only. It is not inserted into your farm records.</p>
               </aside>
             </div>
-            <div className="flex justify-end"><button type="button" onClick={onClose} className={secondaryButton}>Close</button></div>
+            <div className="flex justify-end"><Button type="button" onClick={onClose} variant="secondary">Close</Button></div>
           </div>
         ) : (
           <div className={standalone ? 'flex min-h-[calc(100vh-13rem)] flex-col gap-3' : 'space-y-4'}>
@@ -896,8 +897,8 @@ export function DocumentTemplateEditor({
                   <span role="status" aria-live="polite" className="block text-xs text-slate-500">{busy ? 'Saving…' : draftMessage ?? 'Changes are not saved automatically.'}</span>
                 </label>
                 <div className="hidden items-center gap-1 border-l border-slate-200 pl-3 sm:flex">
-                  <button type="button" onClick={undo} disabled={historyPast.length === 0} aria-label="Undo" title="Undo" className="rounded-lg p-2 text-slate-600 hover:bg-[#f3f7f3] disabled:opacity-35">↶</button>
-                  <button type="button" onClick={redo} disabled={historyFuture.length === 0} aria-label="Redo" title="Redo" className="rounded-lg p-2 text-slate-600 hover:bg-[#f3f7f3] disabled:opacity-35">↷</button>
+                  <Button type="button" onClick={undo} disabled={historyPast.length === 0} aria-label="Undo" title="Undo" variant="outline" className="min-h-9 min-w-9 p-2">↶</Button>
+                  <Button type="button" onClick={redo} disabled={historyFuture.length === 0} aria-label="Redo" title="Redo" variant="outline" className="min-h-9 min-w-9 p-2">↷</Button>
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -905,33 +906,33 @@ export function DocumentTemplateEditor({
                 <select id="editor-page-selector" aria-label="Current page" value={selectedPage?.id ?? ''} onChange={(event) => { setPageId(event.target.value); setElementId(null); }} className="rounded-lg border border-[#e2e8e2] bg-white px-2 py-2 text-sm">
                   {document.pages.map((page, index) => <option key={page.id} value={page.id}>Page {index + 1} of {document.pages.length}</option>)}
                 </select>
-                <button type="button" onClick={() => setZoom((value) => Math.max(50, value - 10))} aria-label="Zoom out" className="rounded-lg border border-[#e2e8e2] px-2 py-2">−</button>
+                <Button type="button" onClick={() => setZoom((value) => Math.max(50, value - 10))} aria-label="Zoom out" variant="outline" className="min-h-9 min-w-9 p-2">−</Button>
                 <span className="min-w-12 text-center text-xs font-medium">{zoom}%</span>
-                <button type="button" onClick={() => setZoom((value) => Math.min(150, value + 10))} aria-label="Zoom in" className="rounded-lg border border-[#e2e8e2] px-2 py-2">＋</button>
-                <button type="button" onClick={() => void preview()} disabled={busy || !document} className={secondaryButton}>{busy ? 'Rendering…' : 'Preview PDF'}</button>
-                <button type="button" onClick={() => void saveDraft()} disabled={busy || !document} className={secondaryButton}>Save draft</button>
-                <button type="button" onClick={() => void save()} disabled={busy || !document} className={primaryButton}>{busy ? 'Saving…' : 'Save and publish'}</button>
+                <Button type="button" onClick={() => setZoom((value) => Math.min(150, value + 10))} aria-label="Zoom in" variant="outline" className="min-h-9 min-w-9 p-2">＋</Button>
+                <Button type="button" onClick={() => void preview()} disabled={busy || !document} variant="secondary">{busy ? 'Rendering…' : 'Preview PDF'}</Button>
+                <Button type="button" onClick={() => void saveDraft()} disabled={busy || !document} variant="secondary">Save draft</Button>
+                <Button type="button" onClick={() => void save()} disabled={busy || !document} variant="primary">{busy ? 'Saving…' : 'Save and publish'}</Button>
               </div>
             </header>
             <div className="grid min-w-0 flex-1 gap-3 xl:grid-cols-[16rem_minmax(22rem,1fr)_19rem]">
               <section className="min-w-0 space-y-3 rounded-xl border border-[#e2e8e2] bg-white p-3 shadow-sm xl:sticky xl:top-2 xl:max-h-[calc(100vh-15rem)] xl:overflow-y-auto" aria-label="Template library and document details">
                 <div className="flex items-center justify-between">
                   <div><h3 className="font-bold text-slate-900">Template Library</h3><p className="text-xs text-slate-500">Choose a starting layout</p></div>
-                  <button type="button" aria-label="Create new template" title="Create new template" onClick={() => {
+                  <Button type="button" aria-label="Create new template" title="Create new template" onClick={() => {
                     if (window.confirm('Start a new blank template? This replaces the current editor contents.')) startFrom(blankDocument());
-                  }} className="rounded-lg bg-[#e8f5e9] px-3 py-2 font-bold text-[#14532d] hover:bg-[#dcfce7]">＋</button>
+                  }} variant="primary" className="min-h-9 min-w-9 p-0">＋</Button>
                 </div>
                 <label className="sr-only" htmlFor="editor-library-search">Search templates</label>
                 <input id="editor-library-search" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder="Search templates..." className={`${fieldClass} mt-0`} />
                 <div className="flex flex-wrap gap-1" role="group" aria-label="Template categories">
-                  {([['all', 'All'], ['mine', 'My'], ['official', 'Official']] as const).map(([filter, label]) => <button key={filter} type="button" aria-pressed={libraryFilter === filter} onClick={() => setLibraryFilter(filter)} className={`rounded-full px-3 py-1 text-xs font-semibold ${libraryFilter === filter ? 'bg-[#228b3b] text-white' : 'bg-[#f3f5f3] text-slate-700 hover:bg-[#e8f5e9]'}`}>{label}</button>)}
+                  {([['all', 'All'], ['mine', 'My'], ['official', 'Official']] as const).map(([filter, label]) => <Button key={filter} type="button" aria-pressed={libraryFilter === filter} onClick={() => setLibraryFilter(filter)} variant="unstyled" className={`min-h-8 rounded-full border px-3 py-1 text-xs font-semibold ${libraryFilter === filter ? 'border-slate-300 bg-slate-200 text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}`}>{label}</Button>)}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {templateOptions.filter((option) => (libraryFilter === 'all' || option.type === libraryFilter) && option.name.toLowerCase().includes(librarySearch.toLowerCase())).map((option) => (
-                    <button key={option.name} type="button" disabled={option.type === 'official' && !officialTemplate} onClick={() => {
+                    <Button key={option.name} type="button" disabled={option.type === 'official' && !officialTemplate} onClick={() => {
                       const next = option.type === 'official' ? officialTemplate : option.binding ? boundStarterDocument(option.name, option.binding) : blankDocument();
                       if (next && window.confirm(`Load "${option.name}"? This replaces the current editor contents.`)) startFrom(next);
-                    }} className="group min-w-0 rounded-lg border border-[#e2e8e2] p-2 text-left transition hover:border-[#228b3b] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+                    }} variant="unstyled" className="group min-w-0 rounded-lg border border-slate-200 p-2 text-left transition hover:border-slate-400 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
                       <span className="mb-2 flex h-24 items-center justify-center rounded bg-[#f2f5f2] p-2">
                         <span className="flex h-full w-3/4 flex-col gap-1 rounded-sm bg-white p-2 shadow">
                           <span className="h-1 w-3/4 rounded bg-[#14532d]" />
@@ -943,11 +944,11 @@ export function DocumentTemplateEditor({
                       </span>
                       <span className="block truncate text-xs font-semibold text-slate-800">{option.name}</span>
                       <span className="mt-1 block text-[10px] text-slate-500">{option.type === 'official' ? 'Official starting point' : 'Flexible layout'}</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
-                {draft && <button type="button" onClick={() => startFrom(draft.document)} className="flex w-full items-center gap-2 rounded-lg border border-[#e2e8e2] p-2 text-left hover:bg-[#f5f8f5]"><span className="grid h-9 w-8 place-items-center rounded bg-[#e8f5e9] text-[#14532d]">▤</span><span className="min-w-0"><span className="block truncate text-xs font-semibold">Recent: {draft.document.name}</span><span className="block text-[10px] text-slate-500">Saved draft</span></span></button>}
-                {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">Published template unavailable. <button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} className="font-semibold underline">Retry</button></p>}
+                {draft && <Button type="button" onClick={() => startFrom(draft.document)} variant="unstyled" className="flex w-full items-center gap-2 rounded-lg border border-slate-200 p-2 text-left hover:bg-slate-50"><span className="grid h-9 w-8 place-items-center rounded bg-slate-100 text-slate-700">▤</span><span className="min-w-0"><span className="block truncate text-xs font-semibold">Recent: {draft.document.name}</span><span className="block text-[10px] text-slate-500">Saved draft</span></span></Button>}
+                {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">Published template unavailable. <Button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} variant="secondary">Retry</Button></p>}
                 <details className="border-t border-[#e2e8e2] pt-3">
                   <summary className="cursor-pointer text-sm font-semibold text-slate-700">Document details</summary>
                   <div className="mt-2 space-y-2">
@@ -984,14 +985,14 @@ export function DocumentTemplateEditor({
                           <>
                             <select aria-label="Font family" value={selectedElement.fontFamily} onChange={(event) => updateElement({ fontFamily: event.target.value as typeof selectedElement.fontFamily })} className="rounded border border-slate-200 px-2 py-1 text-xs"><option value="serif">Serif</option><option value="sans-serif">Sans</option></select>
                             <input aria-label="Font size" type="number" min={6} max={72} value={selectedElement.fontSizePt} onChange={(event) => updateElement({ fontSizePt: Number(event.target.value) })} className="w-14 rounded border border-slate-200 px-2 py-1 text-xs" />
-                            <button type="button" aria-label="Toggle bold" aria-pressed={selectedElement.bold} onClick={() => updateElement({ bold: !selectedElement.bold })} className={`rounded px-2 py-1 text-sm font-bold ${selectedElement.bold ? 'bg-[#e8f5e9] text-[#14532d]' : 'hover:bg-slate-100'}`}>B</button>
+                            <Button type="button" aria-label="Toggle bold" aria-pressed={selectedElement.bold} onClick={() => updateElement({ bold: !selectedElement.bold })} variant="unstyled" className={`min-h-8 rounded px-2 py-1 text-sm font-bold ${selectedElement.bold ? 'bg-slate-200 text-slate-900' : 'hover:bg-slate-100'}`}>B</Button>
                             <input aria-label="Text color" type="color" value={selectedElement.color} onChange={(event) => updateElement({ color: event.target.value })} className="h-7 w-8 rounded border border-slate-200 p-0.5" />
                             <select aria-label="Text alignment" value={selectedElement.alignment} onChange={(event) => updateElement({ alignment: event.target.value as typeof selectedElement.alignment })} className="rounded border border-slate-200 px-2 py-1 text-xs"><option value="left">Align left</option><option value="center">Center</option><option value="right">Align right</option></select>
                           </>
                         )}
-                        {selectedElement.type === 'table' && <><span className="text-[10px] text-slate-500">Table settings are in Properties</span><button type="button" onClick={() => setSidebarTab('properties')} className="rounded bg-[#e8f5e9] px-2 py-1 text-xs font-semibold text-[#14532d]">Edit table</button></>}
-                        {(selectedElement.type === 'photo' || selectedElement.type === 'photo_group') && <><span className="text-[10px] text-slate-500">Image fit and dimensions are in Properties</span><button type="button" onClick={() => setSidebarTab('properties')} className="rounded bg-[#e8f5e9] px-2 py-1 text-xs font-semibold text-[#14532d]">Image settings</button></>}
-                        <button type="button" onClick={duplicateElement} className="ml-auto rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Duplicate</button>
+                        {selectedElement.type === 'table' && <><span className="text-[10px] text-slate-500">Table settings are in Properties</span><Button type="button" onClick={() => setSidebarTab('properties')} variant="secondary" className="min-h-8 px-2 py-1 text-xs">Edit table</Button></>}
+                        {(selectedElement.type === 'photo' || selectedElement.type === 'photo_group') && <><span className="text-[10px] text-slate-500">Image fit and dimensions are in Properties</span><Button type="button" onClick={() => setSidebarTab('properties')} variant="secondary" className="min-h-8 px-2 py-1 text-xs">Image settings</Button></>}
+                        <Button type="button" onClick={duplicateElement} variant="outline" className="ml-auto min-h-8 px-2 py-1 text-xs">Duplicate</Button>
                       </div>
                     )}
                     <div className="overflow-auto rounded-xl bg-[#e9ede9] p-5">
@@ -1029,7 +1030,7 @@ export function DocumentTemplateEditor({
                                 }}
                                 className={`relative ${positioned ? 'h-full' : 'mb-2 w-full'} ${dropElementId === element.id ? 'ring-2 ring-leaf-600' : ''}`}
                               >
-                                <button
+                                <Button
                                   type="button"
                                   draggable={reorderable}
                                   onDragStart={(event) => {
@@ -1048,7 +1049,8 @@ export function DocumentTemplateEditor({
                                   onLostPointerCapture={endCanvasGesture}
                                   aria-label={`${visibleText(element)}${positioned ? '. Drag to reposition; use the resize handle to resize.' : '. Drag to reorder.'}`}
                                   aria-pressed={element.id === elementId}
-                                  className={`block h-full max-w-full overflow-hidden rounded-sm border px-2 py-1 text-left text-xs transition ${element.id === elementId ? 'border-[#228b3b] bg-[#f7fcf7] ring-2 ring-[#228b3b]/25' : 'border-transparent bg-white/80 hover:border-[#c5d9c5]'} ${positioned ? 'w-full cursor-move select-none' : 'w-full'}`}
+                                  variant="unstyled"
+                                  className={`block h-full max-w-full overflow-hidden rounded-sm border px-2 py-1 text-left text-xs transition ${element.id === elementId ? 'border-[#228b3b] bg-[#f7fcf7] ring-2 ring-[#228b3b]/25' : 'border-transparent bg-white/80 hover:border-slate-300'} ${positioned ? 'w-full cursor-pointer select-none' : 'w-full'}`}
                                   style={positioned ? { touchAction: 'none' } : undefined}
                                 >
                                   {element.type === 'report_title' && <span className="block border-b border-[#e2e8e2] pb-2 text-center text-base font-bold text-[#14532d]">{element.text}</span>}
@@ -1062,9 +1064,9 @@ export function DocumentTemplateEditor({
                                   {element.type === 'page_number' && <span className="block text-center text-[8px] text-slate-500">{element.format}</span>}
                                   {element.type === 'static_label' && <span className="block text-[8px] text-slate-700">{element.text}</span>}
                                   {element.type === 'page_break' && <span className="block border-t-2 border-dashed border-[#aabbaa] pt-1 text-[8px] text-slate-500">Page break</span>}
-                                </button>
+                                </Button>
                                 {positioned && flowElement(element) && (
-                                  <button
+                                  <Button
                                     type="button"
                                     aria-label={`Resize ${visibleText(element)}`}
                                     title="Drag to resize"
@@ -1073,11 +1075,12 @@ export function DocumentTemplateEditor({
                                     onPointerUp={endCanvasGesture}
                                     onPointerCancel={endCanvasGesture}
                                     onLostPointerCapture={endCanvasGesture}
-                                    className="absolute bottom-0 right-0 h-5 w-5 cursor-nwse-resize rounded-tl bg-leaf-700 text-xs font-bold text-white"
+                                    variant="unstyled"
+                                    className="absolute bottom-0 right-0 h-5 w-5 cursor-pointer rounded-tl bg-leaf-700 text-xs font-bold text-white"
                                     style={{ touchAction: 'none' }}
                                   >
                                     ↘
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             );
@@ -1096,7 +1099,7 @@ export function DocumentTemplateEditor({
                   {([
                     ['elements', 'Elements'], ['design', 'Design'], ['properties', 'Properties'],
                   ] as const).map(([tab, label]) => (
-                    <button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} onClick={() => setSidebarTab(tab)} className={`rounded-md px-2 py-2 text-xs font-semibold transition ${sidebarTab === tab ? 'bg-white text-[#14532d] shadow-sm' : 'text-slate-600 hover:text-[#14532d]'}`}>{label}</button>
+                    <Button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} onClick={() => setSidebarTab(tab)} variant="unstyled" className={`min-h-8 rounded-md px-2 py-1 text-xs font-semibold transition-colors ${sidebarTab === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</Button>
                   ))}
                 </div>
                 {sidebarTab === 'elements' && (
@@ -1108,9 +1111,9 @@ export function DocumentTemplateEditor({
                           ['Text', 'T', 'paragraph'], ['Image', '▧', 'photo_group'], ['Table', '▦', 'table'],
                           ['Chart', '▥', null], ['Shape', '◇', null], ['Line', '／', 'divider'],
                         ] as const).map(([label, icon, type]) => (
-                          <button key={label} type="button" disabled={!type} title={!type ? `${label} elements are not supported by the current report template and PDF renderer.` : `Add ${label.toLowerCase()}`} onClick={() => { if (type) addElement(type); }} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-[#e2e8e2] bg-white text-xs font-medium text-slate-700 transition hover:border-[#228b3b] hover:bg-[#f7fcf7] disabled:cursor-not-allowed disabled:opacity-45">
+                          <Button key={label} type="button" disabled={!type} title={!type ? `${label} elements are not supported by the current report template and PDF renderer.` : `Add ${label.toLowerCase()}`} onClick={() => { if (type) addElement(type); }} variant="unstyled" className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45">
                             <span className="text-xl text-[#14532d]" aria-hidden="true">{icon}</span>{label}
-                          </button>
+                          </Button>
                         ))}
                       </div>
                       <p className="mt-2 text-[10px] leading-4 text-slate-500">Charts and freeform shapes are not in the current template schema or PDF renderer.</p>
@@ -1123,13 +1126,13 @@ export function DocumentTemplateEditor({
                           const name = element.layerName || visibleText(element);
                           return (
                             <li key={element.id} className={`flex items-center gap-1 rounded-lg p-1 ${element.id === elementId ? 'bg-[#e8f5e9]' : 'hover:bg-[#f6f8f6]'}`}>
-                              <button type="button" onClick={() => { setElementId(element.id); setSidebarTab('properties'); }} className="min-w-0 flex-1 truncate px-1 text-left text-xs font-medium text-slate-700" aria-label={`Select layer ${name}`}>{index + 1}. {name}</button>
-                              <button type="button" aria-label={`${element.visible ? 'Hide' : 'Show'} ${name}`} title={element.visible ? 'Hide layer' : 'Show layer'} onClick={() => updateElementById(element.id, { visible: !element.visible })} className="rounded px-1.5 py-1 text-xs text-slate-500 hover:bg-white">{element.visible ? '◉' : '◌'}</button>
-                              <button type="button" aria-label={`${element.locked ? 'Unlock' : 'Lock'} ${name}`} title={element.locked ? 'Unlock layer' : 'Lock layer'} onClick={() => updateElementById(element.id, { locked: !element.locked })} className="rounded px-1.5 py-1 text-xs text-slate-500 hover:bg-white">{element.locked ? '🔒' : '♧'}</button>
+                              <Button type="button" onClick={() => { setElementId(element.id); setSidebarTab('properties'); }} variant="unstyled" className="min-h-8 min-w-0 flex-1 truncate rounded px-1 text-left text-xs font-medium text-slate-700 hover:bg-slate-100" aria-label={`Select layer ${name}`}>{index + 1}. {name}</Button>
+                              <Button type="button" aria-label={`${element.visible ? 'Hide' : 'Show'} ${name}`} title={element.visible ? 'Hide layer' : 'Show layer'} onClick={() => updateElementById(element.id, { visible: !element.visible })} variant="unstyled" className="min-h-8 rounded px-1.5 py-1 text-xs text-slate-500 hover:bg-slate-100">{element.visible ? '◉' : '◌'}</Button>
+                              <Button type="button" aria-label={`${element.locked ? 'Unlock' : 'Lock'} ${name}`} title={element.locked ? 'Unlock layer' : 'Lock layer'} onClick={() => updateElementById(element.id, { locked: !element.locked })} variant="unstyled" className="min-h-8 rounded px-1.5 py-1 text-xs text-slate-500 hover:bg-slate-100">{element.locked ? '🔒' : '♧'}</Button>
                               <label className="sr-only" htmlFor={`layer-name-${element.id}`}>Rename layer {name}</label>
                               <input id={`layer-name-${element.id}`} aria-label={`Rename ${name}`} value={element.layerName} placeholder="Rename" maxLength={100} onChange={(event) => updateElementById(element.id, { layerName: event.target.value })} className="w-16 min-w-0 rounded border border-transparent bg-transparent px-1 text-[10px] focus:border-[#228b3b] focus:bg-white" />
-                              <button type="button" aria-label={`Move ${name} up`} disabled={index === 0 || element.locked} onClick={() => { const previous = selectedPage!.elements[index - 1]; if (previous) reorderElements(element.id, previous.id); }} className="rounded px-1 text-xs text-slate-500 disabled:opacity-30">↑</button>
-                              <button type="button" aria-label={`Move ${name} down`} disabled={index === (selectedPage?.elements.length ?? 0) - 1 || element.locked} onClick={() => { const next = selectedPage!.elements[index + 1]; if (next) reorderElements(element.id, next.id); }} className="rounded px-1 text-xs text-slate-500 disabled:opacity-30">↓</button>
+                              <Button type="button" aria-label={`Move ${name} up`} disabled={index === 0 || element.locked} onClick={() => { const previous = selectedPage!.elements[index - 1]; if (previous) reorderElements(element.id, previous.id); }} variant="unstyled" className="min-h-8 rounded px-1 text-xs text-slate-500 hover:bg-slate-100">↑</Button>
+                              <Button type="button" aria-label={`Move ${name} down`} disabled={index === (selectedPage?.elements.length ?? 0) - 1 || element.locked} onClick={() => { const next = selectedPage!.elements[index + 1]; if (next) reorderElements(element.id, next.id); }} variant="unstyled" className="min-h-8 rounded px-1 text-xs text-slate-500 hover:bg-slate-100">↓</Button>
                             </li>
                           );
                         })}
@@ -1149,14 +1152,14 @@ export function DocumentTemplateEditor({
                           ['Field Notes', '#fffef9', '#f3edda', '#4b6348'],
                           ['Clean Official', '#ffffff', '#edf2f7', '#28445d'],
                         ] as const).map(([name, pageColor, tableColor, textColor]) => (
-                          <button key={name} type="button" onClick={() => {
+                          <Button key={name} type="button" onClick={() => {
                             if (!document || !selectedPage) return;
                             const pages = document.pages.map((page) => page.id === selectedPage.id ? { ...page, backgroundColor: pageColor, elements: page.elements.map((element) => element.type === 'table' ? { ...element, headerBackground: tableColor, headerColor: textColor } : element) } : page);
                             setDocument({ ...document, pages });
-                          }} className="flex w-full items-center gap-3 rounded-lg border border-[#e2e8e2] p-2 text-left hover:border-[#228b3b]">
+                          }} variant="unstyled" className="flex w-full items-center gap-3 rounded-lg border border-slate-200 p-2 text-left hover:border-slate-400">
                             <span className="flex gap-1"><span className="h-7 w-7 rounded border border-slate-200" style={{ backgroundColor: pageColor }} /><span className="h-7 w-7 rounded" style={{ backgroundColor: tableColor }} /><span className="h-7 w-7 rounded" style={{ backgroundColor: textColor }} /></span>
                             <span className="text-xs font-semibold text-slate-700">{name}</span>
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     </div>
@@ -1257,10 +1260,10 @@ export function DocumentTemplateEditor({
                                     <label className="text-xs">Label<input value={column.label} onChange={(event) => updateTableColumn(index, { label: event.target.value })} className={fieldClass} /></label>
                                     <label className="text-xs">Width (%)<input type="number" min={1} max={100} value={column.widthPercent} onChange={(event) => updateTableColumn(index, { widthPercent: Number(event.target.value) })} className={fieldClass} /></label>
                                     <label className="text-xs">Align<select value={column.alignment} onChange={(event) => updateTableColumn(index, { alignment: event.target.value as typeof column.alignment })} className={fieldClass}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
-                                    <label className="col-span-2 flex items-center justify-between text-xs"><span><input type="checkbox" checked={column.visible} onChange={(event) => updateTableColumn(index, { visible: event.target.checked })} /> Visible</span><button type="button" onClick={() => updateElement({ columns: selectedElement.columns.filter((_, columnIndex) => columnIndex !== index) })} className="text-red-700 underline">Remove column</button></label>
+                                    <label className="col-span-2 flex items-center justify-between text-xs"><span><input type="checkbox" checked={column.visible} onChange={(event) => updateTableColumn(index, { visible: event.target.checked })} /> Visible</span><Button type="button" onClick={() => updateElement({ columns: selectedElement.columns.filter((_, columnIndex) => columnIndex !== index) })} variant="danger" className="min-h-8 px-2 py-1 text-xs">Remove column</Button></label>
                                   </fieldset>
                                 ))}
-                                <button type="button" onClick={addTableColumn} className={secondaryButton}>Add table column</button>
+                                <Button type="button" onClick={addTableColumn} variant="primary">Add table column</Button>
                                 <label className="block text-xs">Table font size (pt)<input type="number" min={6} max={24} value={selectedElement.fontSizePt} onChange={(event) => updateElement({ fontSizePt: Number(event.target.value) })} className={fieldClass} /></label>
                                 <label className="block text-xs">Empty table text<input value={selectedElement.emptyText} onChange={(event) => updateElement({ emptyText: event.target.value })} className={fieldClass} /></label>
                                 <div className="grid grid-cols-2 gap-2"><label className="text-xs">Header background<input value={selectedElement.headerBackground} onChange={(event) => updateElement({ headerBackground: event.target.value })} className={fieldClass} /></label><label className="text-xs">Header text<input value={selectedElement.headerColor} onChange={(event) => updateElement({ headerColor: event.target.value })} className={fieldClass} /></label></div>
@@ -1306,10 +1309,10 @@ export function DocumentTemplateEditor({
                             {selectedElement.type === 'page_number' && <label className="block text-xs">Format<input value={selectedElement.format} onChange={(event) => updateElement({ format: event.target.value })} className={fieldClass} /><span className="block text-leaf-900/60">Use {'{page}'} and {'{pages}'} tokens.</span></label>}
                             <div className="flex justify-between gap-2 border-t border-leaf-100 pt-2">
                               <div className="flex gap-2">
-                                <button type="button" aria-label="Move element up" disabled={selectedElementIndex <= 0} onClick={() => moveElement(-1)} className={secondaryButton}>↑</button>
-                                <button type="button" aria-label="Move element down" disabled={selectedElementIndex < 0 || selectedElementIndex >= selectedPage.elements.length - 1} onClick={() => moveElement(1)} className={secondaryButton}>↓</button>
+                                <Button type="button" aria-label="Move element up" disabled={selectedElementIndex <= 0} onClick={() => moveElement(-1)} variant="secondary">↑</Button>
+                                <Button type="button" aria-label="Move element down" disabled={selectedElementIndex < 0 || selectedElementIndex >= selectedPage.elements.length - 1} onClick={() => moveElement(1)} variant="secondary">↓</Button>
                               </div>
-                              <button type="button" onClick={removeElement} className="rounded-lg border-2 border-red-700 px-3 py-2 text-sm font-semibold text-red-700">Remove element</button>
+                              <Button type="button" onClick={removeElement} variant="danger">Remove element</Button>
                             </div>
                           </div>
                         )}
@@ -1326,9 +1329,9 @@ export function DocumentTemplateEditor({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div><h3 className="text-sm font-bold text-slate-800">Pages</h3><p className="text-xs text-slate-500">Drag to reorder · select to edit</p></div>
                 <div className="flex gap-2">
-                  <button type="button" onClick={duplicatePage} disabled={document.pages.length >= 50} className={secondaryButton}>Duplicate page</button>
-                  <button type="button" onClick={removePage} disabled={document.pages.length <= 1} className={`${secondaryButton} !px-3 !text-red-700`}>Delete page</button>
-                  <button type="button" onClick={addPage} disabled={document.pages.length >= 50} className={primaryButton}>＋ Add page</button>
+                  <Button type="button" onClick={duplicatePage} disabled={document.pages.length >= 50} variant="secondary">Duplicate page</Button>
+                  <Button type="button" onClick={removePage} disabled={document.pages.length <= 1} variant="danger">Delete page</Button>
+                  <Button type="button" onClick={addPage} disabled={document.pages.length >= 50} variant="primary">＋ Add page</Button>
                 </div>
               </div>
               <ol className="flex gap-3 overflow-x-auto pb-2" aria-label="Template pages. Drag pages to reorder, or use the arrow buttons.">
@@ -1340,7 +1343,7 @@ export function DocumentTemplateEditor({
                     pageDragId.current = null;
                     setDropPageId(null);
                   }} className={`w-28 shrink-0 rounded-lg p-1 ${dropPageId === page.id ? 'bg-[#dcfce7]' : ''}`}>
-                    <button type="button" draggable onDragStart={(event) => { pageDragId.current = page.id; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', page.id); }} onDragEnd={() => { pageDragId.current = null; setDropPageId(null); }} onClick={() => { setPageId(page.id); setElementId(null); }} aria-label={`Select and drag ${page.name} to reorder`} aria-current={page.id === selectedPage?.id ? 'page' : undefined} className={`block w-full rounded-md border p-1 transition ${page.id === selectedPage?.id ? 'border-[#228b3b] ring-2 ring-[#228b3b]/20' : 'border-[#e2e8e2] hover:border-[#9bbc9b]'}`}>
+                    <Button type="button" draggable onDragStart={(event) => { pageDragId.current = page.id; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', page.id); }} onDragEnd={() => { pageDragId.current = null; setDropPageId(null); }} onClick={() => { setPageId(page.id); setElementId(null); }} aria-label={`Select and drag ${page.name} to reorder`} aria-current={page.id === selectedPage?.id ? 'page' : undefined} variant="unstyled" className={`block w-full rounded-md border p-1 transition ${page.id === selectedPage?.id ? 'border-[#228b3b] ring-2 ring-[#228b3b]/20' : 'border-slate-200 hover:border-slate-400'}`}>
                       <span className="flex aspect-[3/4] flex-col gap-1 overflow-hidden rounded-sm bg-white p-2 text-left shadow-sm">
                         <span className="h-1 w-3/4 rounded bg-[#14532d]" />
                         <span className="h-1 w-1/2 rounded bg-[#a7c7a7]" />
@@ -1348,16 +1351,16 @@ export function DocumentTemplateEditor({
                         {page.elements.some((element) => element.type === 'photo' || element.type === 'photo_group') && <span className="mt-1 h-8 rounded-sm bg-cover bg-center" style={{ backgroundImage: "url('/kabutihanfarm.jpg')" }} />}
                         <span className="mt-auto border-t border-slate-100 pt-1 text-center text-[7px] text-slate-400">{index + 1}</span>
                       </span>
-                    </button>
+                    </Button>
                     <span className="block truncate px-1 pt-1 text-center text-xs font-medium text-slate-700">{index + 1}. {page.name}</span>
                     <div className="mt-1 flex justify-center gap-1">
-                      <button type="button" onClick={() => movePageById(page.id, -1)} disabled={index === 0} aria-label={`Move ${page.name} up`} className="rounded px-2 text-xs text-slate-500 hover:bg-[#f3f5f3] disabled:opacity-30">↑</button>
-                      <button type="button" onClick={() => movePageById(page.id, 1)} disabled={index === document.pages.length - 1} aria-label={`Move ${page.name} down`} className="rounded px-2 text-xs text-slate-500 hover:bg-[#f3f5f3] disabled:opacity-30">↓</button>
+                      <Button type="button" onClick={() => movePageById(page.id, -1)} disabled={index === 0} aria-label={`Move ${page.name} up`} variant="unstyled" className="min-h-8 rounded px-2 text-xs text-slate-500 hover:bg-slate-100">↑</Button>
+                      <Button type="button" onClick={() => movePageById(page.id, 1)} disabled={index === document.pages.length - 1} aria-label={`Move ${page.name} down`} variant="unstyled" className="min-h-8 rounded px-2 text-xs text-slate-500 hover:bg-slate-100">↓</Button>
                     </div>
                   </li>
                 ))}
                 <li className="w-28 shrink-0">
-                  <button type="button" onClick={addPage} disabled={document.pages.length >= 50} className="flex aspect-[3/4] w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#b8cbb8] bg-[#f7faf7] text-2xl text-[#228b3b] hover:bg-[#e8f5e9] disabled:opacity-40">＋<span className="mt-1 text-xs font-medium">Add Page</span></button>
+                  <Button type="button" onClick={addPage} disabled={document.pages.length >= 50} variant="primary" className="flex aspect-[3/4] w-full flex-col items-center justify-center text-2xl disabled:opacity-40">＋<span className="mt-1 text-xs font-medium">Add Page</span></Button>
                 </li>
               </ol>
             </section>
@@ -1365,12 +1368,12 @@ export function DocumentTemplateEditor({
             {error && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
             {draftMessage && <p role="status" className="text-sm text-leaf-900/70">{draftMessage}</p>}
             {draftLoadError && <p role="alert" className="text-sm text-red-800">{draftLoadError}</p>}
-            {draft && document && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-leaf-50 p-2 text-sm"><span>Saved draft available: {draft.document.name}</span><button type="button" onClick={() => startFrom(draft.document)} className={secondaryButton}>Load saved draft</button></div>}
+            {draft && document && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-leaf-50 p-2 text-sm"><span>Saved draft available: {draft.document.name}</span><Button type="button" onClick={() => startFrom(draft.document)} variant="secondary">Load saved draft</Button></div>}
             {issues.length > 0 && <ul className="list-disc space-y-1 rounded-lg bg-amber-50 p-3 pl-8 text-sm text-amber-900">{issues.map((issue, index) => <li key={`${index}-${issue}`}>{issue}</li>)}</ul>}
             {validation && !validation.success && <p className="text-xs text-amber-800">{validation.error.issues.length} validation issue(s) need attention.</p>}
             {previewUrl && (
               <section className="space-y-2 rounded-xl border-2 border-leaf-100 p-3" aria-label="PDF preview">
-                <div className="flex items-center justify-between"><h3 className="font-semibold">Rendered PDF preview</h3><button type="button" onClick={() => setPreviewUrl(null)} className={secondaryButton}>Close preview</button></div>
+                <div className="flex items-center justify-between"><h3 className="font-semibold">Rendered PDF preview</h3><Button type="button" onClick={() => setPreviewUrl(null)} variant="secondary">Close preview</Button></div>
                 <iframe title="Rendered report PDF preview" src={previewUrl} className="h-[65vh] w-full rounded-lg border border-leaf-100" />
               </section>
             )}
@@ -1378,9 +1381,9 @@ export function DocumentTemplateEditor({
               <div className="flex flex-wrap items-end gap-2">
                 <label className="text-xs">Preview year<input type="number" min={2020} max={2100} value={year} onChange={(event) => setYear(Number(event.target.value))} className={fieldClass} /></label>
                 <label className="text-xs">Quarter<select value={quarter} onChange={(event) => setQuarter(Number(event.target.value))} className={fieldClass}><option value={1}>Q1</option><option value={2}>Q2</option><option value={3}>Q3</option><option value={4}>Q4</option></select></label>
-                {draft && <button type="button" onClick={() => void discardDraft()} disabled={busy} className={secondaryButton}>Discard saved draft</button>}
+                {draft && <Button type="button" onClick={() => void discardDraft()} disabled={busy} variant="danger">Discard saved draft</Button>}
               </div>
-              <button type="button" onClick={onClose} className={secondaryButton}>Close editor</button>
+              <Button type="button" onClick={onClose} variant="secondary">Close editor</Button>
             </div>
           </div>
         )}

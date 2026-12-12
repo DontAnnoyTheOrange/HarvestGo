@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useState } from 'react';
 import {
   ACTIVITY_SORTS, SERVICE_TYPES, SERVICE_TYPE_LABELS, activityListSchema,
@@ -7,11 +8,10 @@ import {
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { showDate } from '@/lib/format';
-import { useParticipantTypes } from '@/lib/useParticipantTypes';
 import { ActivityFormDialog } from './ActivityFormDialog';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { inputClass } from './Dialog';
 import { Pagination } from './Pagination';
 import { RecordStatusFilter } from './RecordStatusFilter';
 
@@ -23,7 +23,6 @@ type Open = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; record: Acti
 export function ActivityManager() {
   const me = useCurrentUser();
   const isManager = me.role === 'general_manager';
-  const types = useParticipantTypes();
 
   const [serviceType, setServiceType] = useState<ServiceType | ''>('');
   const [status, setStatus] = useState<RecordStatusFilterValue>('active');
@@ -75,8 +74,6 @@ export function ActivityManager() {
     }
   }
 
-  const ready = types.state.status === 'ready';
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -84,17 +81,11 @@ export function ActivityManager() {
           <h1 className="text-3xl font-bold text-leaf-700">Activities</h1>
           <p className="text-leaf-900/70">Trainings, technical assistance and other services, with head-counts (ATI report Services Rendered).</p>
         </div>
-        <button onClick={() => setOpen({ kind: 'create' })} disabled={!ready} className={primaryButton}>Record activity</button>
+        <Button onClick={() => setOpen({ kind: 'create' })} variant="primary">Record activity</Button>
       </div>
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
       {problem && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 font-medium text-red-900">{problem}</p>}
-      {types.state.status === 'error' && (
-        <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
-          Could not load the participant types. <button onClick={types.reload} className="underline">Try again</button>
-        </p>
-      )}
-
       <fieldset className="grid gap-3 rounded-xl border-2 border-leaf-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
         <legend className="px-2 text-sm font-semibold">Filter and sort</legend>
         <div>
@@ -119,21 +110,21 @@ export function ActivityManager() {
             {ACTIVITY_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
         </div>
-        {filtered && <div className="sm:col-span-2 lg:col-span-5"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="sm:col-span-2 lg:col-span-5"><Button onClick={clearFilters} variant="secondary">Clear filters</Button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading activities...</p>}
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {status === 'archived' ? <p>No archived activities.</p> : filtered ? (<><p>No activities match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
-            : (<><p>No activities recorded yet.</p><button onClick={() => setOpen({ kind: 'create' })} disabled={!ready} className={`${primaryButton} mt-3`}>Record the first activity</button></>)}
+          {status === 'archived' ? <p>No archived activities.</p> : filtered ? (<><p>No activities match these filters.</p><Button onClick={clearFilters} variant="secondary" className="mt-3">Clear filters</Button></>)
+            : (<><p>No activities recorded yet.</p><Button onClick={() => setOpen({ kind: 'create' })} variant="primary" className="mt-3">Record the first activity</Button></>)}
         </div>
       )}
 
@@ -169,9 +160,9 @@ export function ActivityManager() {
                       <td className="p-3">{r.createdByName}</td>
                       <td className="p-3 align-middle">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={primaryButton} aria-label={`Edit ${r.title}`}>Edit</button>}
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive ${r.title}`}>Archive</button>}
-                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive ${r.title}`}>Unarchive</button>}
+                          {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit ${r.title}`}>Edit</Button>}
+                          {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${r.title}`}>Archive</Button>}
+                          {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${r.title}`}>Unarchive</Button>}
                         </div>
                       </td>
                     </tr>
@@ -184,8 +175,8 @@ export function ActivityManager() {
         </>
       )}
 
-      {open.kind === 'create' && types.state.status === 'ready' && <ActivityFormDialog types={types.state.data.participantTypes} onSaved={saved} onClose={close} />}
-      {open.kind === 'edit' && types.state.status === 'ready' && <ActivityFormDialog record={open.record} types={types.state.data.participantTypes} onSaved={saved} onClose={close} />}
+      {open.kind === 'create' && <ActivityFormDialog onSaved={saved} onClose={close} />}
+      {open.kind === 'edit' && <ActivityFormDialog record={open.record} onSaved={saved} onClose={close} />}
       {open.kind === 'archive' && (
         <ConfirmDialog
           title={`Archive "${open.record.title}"?`}

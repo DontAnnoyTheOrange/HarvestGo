@@ -43,8 +43,33 @@ export const attendanceRowSchema = z.object({
   participantTypeId: z.number().int().positive(),
   male: count,
   female: count,
-});
+}).or(z.object({
+  participantTypeName: z.string().trim().min(1, { error: 'Enter a participant type.' })
+    .max(80, { error: 'Participant types must be 80 characters or fewer.' }),
+  male: count,
+  female: count,
+}));
 export type AttendanceRow = z.infer<typeof attendanceRowSchema>;
+
+const attendance = z.array(attendanceRowSchema).superRefine((rows, ctx) => {
+  const ids = new Set<number>();
+  const names = new Set<string>();
+  rows.forEach((row, index) => {
+    if ('participantTypeId' in row) {
+      if (ids.has(row.participantTypeId)) {
+        ctx.addIssue({ code: 'custom', path: [index, 'participantTypeId'], message: 'Each participant type can appear only once.' });
+      }
+      ids.add(row.participantTypeId);
+      return;
+    }
+
+    const name = row.participantTypeName.toLocaleLowerCase();
+    if (names.has(name)) {
+      ctx.addIssue({ code: 'custom', path: [index, 'participantTypeName'], message: 'Each participant type can appear only once.' });
+    }
+    names.add(name);
+  });
+});
 
 const activityFields = z.object({
   serviceType: serviceTypeSchema,
@@ -56,12 +81,7 @@ const activityFields = z.object({
   activityDate: pastOrToday,
   description: optionalText(2000, 'The description is too long (2000 characters max).'),
   scope: optionalText(300, 'The scope is too long (300 characters max).'),
-  attendance: z
-    .array(attendanceRowSchema)
-    .max(50)
-    .refine((rows) => new Set(rows.map((r) => r.participantTypeId)).size === rows.length, {
-      error: 'Each participant type can appear only once.',
-    }),
+  attendance,
 });
 
 export const createActivitySchema = activityFields.extend({ confirmDuplicate: z.boolean().optional() });
@@ -96,7 +116,12 @@ export const activityRecordSchema = z.object({
   createdByName: z.string(),
   createdAt: z.string(),
   attendance: z.array(
-    z.object({ participantTypeId: z.number(), participantTypeName: z.string(), male: z.number(), female: z.number() }),
+    z.object({
+      participantTypeId: z.number().nullable(),
+      participantTypeName: z.string(),
+      male: z.number(),
+      female: z.number(),
+    }),
   ),
   /** Worked out from the counts, never stored. */
   totals: z.object({ male: z.number(), female: z.number(), total: z.number() }),

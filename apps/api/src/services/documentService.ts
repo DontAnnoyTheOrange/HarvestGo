@@ -92,12 +92,6 @@ export async function uploadDocument(
 ): Promise<DocumentRecord> {
   const prepared = await prepareUpload(file.buffer);
 
-  if (!prepared.isImage && fields.kind === 'photo') {
-    throw new HttpError(400, 'VALIDATION_ERROR', 'Please correct the highlighted fields.', {
-      kind: ['A PDF can only be a supporting document.'],
-    });
-  }
-
   const now = new Date();
   const path = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}.${prepared.ext}`;
 
@@ -175,11 +169,6 @@ export async function replaceDocumentPhoto(
   }
 
   const prepared = await prepareUpload(file.buffer);
-  if (!prepared.isImage) {
-    throw new HttpError(400, 'VALIDATION_ERROR', 'Please choose a JPEG or PNG photo.', {
-      file: ['Only JPEG and PNG photos can replace a photo.'],
-    });
-  }
   const now = new Date();
   const newPath = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}.${prepared.ext}`;
   const storage = actor.db.storage.from(DOCUMENTS_BUCKET);

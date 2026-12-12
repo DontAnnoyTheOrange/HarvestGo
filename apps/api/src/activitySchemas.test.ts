@@ -33,13 +33,31 @@ describe('activity rules', () => {
     expect(createActivitySchema.safeParse({ ...activity, ...bad }).success).toBe(false);
   });
 
-  it('never accepts participant names (unknown keys are dropped, not stored)', () => {
+  it('accepts a user-defined participant category', () => {
     const r = createActivitySchema.safeParse({
       ...activity,
-      attendance: [{ participantTypeId: 1, male: 1, female: 1, name: 'Juan Dela Cruz' }],
+      attendance: [{ participantTypeName: 'Agricultural Students', male: 8, female: 12 }],
     });
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.attendance[0]).toEqual({ participantTypeId: 1, male: 1, female: 1 });
+    if (r.success) expect(r.data.attendance[0]).toEqual({ participantTypeName: 'Agricultural Students', male: 8, female: 12 });
+  });
+
+  it('rejects duplicate or blank custom participant categories and has no fixed category cap', () => {
+    expect(createActivitySchema.safeParse({
+      ...activity,
+      attendance: [
+        { participantTypeName: 'Farmers', male: 1, female: 1 },
+        { participantTypeName: ' farmers ', male: 2, female: 2 },
+      ],
+    }).success).toBe(false);
+    expect(createActivitySchema.safeParse({
+      ...activity,
+      attendance: [{ participantTypeName: '  ', male: 0, female: 0 }],
+    }).success).toBe(false);
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      participantTypeName: `Category ${index}`, male: 1, female: 0,
+    }));
+    expect(createActivitySchema.safeParse({ ...activity, attendance: many }).success).toBe(true);
   });
 
   it('edit needs the whole activity', () => {

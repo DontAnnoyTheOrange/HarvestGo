@@ -29,9 +29,13 @@ const savedRow = {
 const photoId = '3f2a4d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
 const photoId2 = '4f2a4d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
 
-function fakeDb(answers: unknown[], opts: { rpc?: unknown; upload?: unknown; download?: unknown; signed?: unknown; remove?: unknown } = {}) {
-  const from = vi.fn().mockReturnValue(chain({ data: null, error: null }));
-  for (const a of answers) from.mockReturnValueOnce(chain(a));
+function fakeDb(answers: unknown[], opts: {
+  rpc?: unknown; upload?: unknown; download?: unknown; signed?: unknown; remove?: unknown; attendance?: unknown;
+} = {}) {
+  const pendingAnswers = [...answers];
+  const from = vi.fn((table: string) => table === 'activity_attendance'
+    ? chain(opts.attendance ?? { data: [], error: null })
+    : chain(pendingAnswers.shift() ?? { data: null, error: null }));
   const upload = vi.fn().mockResolvedValue(opts.upload ?? { data: {}, error: null });
   const remove = vi.fn().mockResolvedValue(opts.remove ?? { data: [], error: null });
   const download = vi.fn().mockResolvedValue(opts.download ?? { data: { arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }, error: null });
@@ -67,6 +71,7 @@ function v2Document(name = 'Custom report') {
       }],
     }],
   });
+
 }
 
 beforeEach(() => {
@@ -96,6 +101,22 @@ describe('generateReport', () => {
     expect(rec).toMatchObject({ periodYear: 2026, periodQuarter: 2, fileName: 'ATI-Quarterly-Accomplishment-Report-2026-Q2.pdf', generatedByName: 'Staff Bee', photoCount: 0, templateVersion: 1 });
   });
 
+  it('includes dynamic participant rows and their sums in the generated report', async () => {
+    const db = fakeDb([{ data: templateRow, error: null }, { data: savedRow, error: null }], {
+      attendance: { data: [
+        { participant_type_name: 'Farmers', male_count: 10, female_count: 5, participant_types: null },
+        { participant_type_name: 'Agricultural Students', male_count: 8, female_count: 12, participant_types: null },
+      ], error: null },
+    });
+
+    await generateReport(actor('administrative_staff', 'u1', db), input);
+
+    const html = renderer.render.mock.calls[0]![0].html as string;
+    expect(html).toContain('Agricultural Students');
+    expect(html).toContain('<td>Farmers</td><td class="num">10</td><td class="num">5</td><td class="num">15</td>');
+    expect(html).toContain('<th>Grand Total</th><th class="num">18</th><th class="num">17</th><th class="num">35</th>');
+  });
+
   describe('previewTemplatePdf', () => {
     it('renders the unsaved v2 document without uploading a PDF or inserting report history', async () => {
       const db = fakeDb([]);
@@ -106,7 +127,7 @@ describe('generateReport', () => {
 
       expect(pdf).toEqual(Buffer.from('%PDFv2'));
       expect(db.rpc).toHaveBeenCalledWith('report_quarter_data', { p_year: 2026, p_quarter: 2 });
-      expect(db.from).not.toHaveBeenCalled();
+      expect(db.from).toHaveBeenCalledWith('activity_attendance');
       expect(db.upload).not.toHaveBeenCalled();
       expect(renderer.renderWithDiagnostics).toHaveBeenCalledTimes(1);
       expect(renderer.renderWithDiagnostics.mock.calls[0]![0].html).toContain('Quarterly report');
@@ -255,7 +276,7 @@ describe('generateReport', () => {
   it('reports a storage problem as "temporarily unavailable" and records nothing', async () => {
     const db = fakeDb([{ data: templateRow, error: null }], { upload: { data: null, error: { message: 'bucket missing' } } });
     await expect(generateReport(actor('administrative_staff', 'u1', db), input)).rejects.toMatchObject({ status: 503 });
-    expect(db.from).toHaveBeenCalledTimes(1); // only the template lookup, no history row
+    expect(db.from).toHaveBeenCalledTimes(2); // template and report-data reads, no history row
   });
 
   it('removes the stored PDF again if the history row cannot be saved (no orphans)', async () => {
@@ -291,6 +312,25 @@ describe('numbers, history, download, delete', () => {
     await expect(previewReport(actor('administrative_staff', 'u1', bad), 2026, 9)).rejects.toMatchObject({ status: 400 });
     const down = fakeDb([], { rpc: { data: null, error: { code: 'PGRST202', message: 'function not found' } } });
     await expect(previewReport(actor('administrative_staff', 'u1', down), 2026, 2)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('aggregates custom and historical categories into report participant rows', async () => {
+    const db = fakeDb([], {
+      attendance: { data: [
+        { participant_type_name: null, male_count: 10, female_count: 5, participant_types: { name: 'Farmers' } },
+        { participant_type_name: 'farmers', male_count: 2, female_count: 3, participant_types: null },
+        { participant_type_name: 'Agricultural Students', male_count: 8, female_count: 12, participant_types: null },
+        { participant_type_name: 'Unused category', male_count: 0, female_count: 0, participant_types: null },
+      ], error: null },
+    });
+
+    const data = await previewReport(actor('administrative_staff', 'u1', db), 2026, 2);
+
+    expect(data.participants).toEqual([
+      { name: 'Agricultural Students', male: 8, female: 12, total: 20 },
+      { name: 'Farmers', male: 12, female: 8, total: 20 },
+    ]);
+    expect(data.participantTypes).toEqual(['Agricultural Students', 'Farmers']);
   });
 
   it('lists reports with their template version and photo count', async () => {

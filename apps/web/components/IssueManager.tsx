@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useState } from 'react';
 import { ACTIVITY_SORTS, issueListSchema, type ActivitySort, type IssueList, type IssueRecord, type RecordStatusFilter as RecordStatusFilterValue } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
@@ -7,7 +8,7 @@ import { showDate } from '@/lib/format';
 import { useCrops } from '@/lib/useCrops';
 import { useCurrentUser } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
-import { destructiveButton, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { inputClass } from './Dialog';
 import { IssueFormDialog } from './IssueFormDialog';
 import { Pagination } from './Pagination';
 import { RecordStatusFilter } from './RecordStatusFilter';
@@ -79,7 +80,7 @@ export function IssueManager() {
           <h1 className="text-3xl font-bold text-leaf-700">Farm Concerns</h1>
           <p className="text-leaf-900/70">Problems met, actions taken and recommendations (ATI report Section E).</p>
         </div>
-        <button onClick={() => setOpen({ kind: 'create' })} className={primaryButton}>Record issue</button>
+        <Button onClick={() => setOpen({ kind: 'create' })} variant="primary">Record issue</Button>
       </div>
 
       {notice && <p role="status" className="rounded-lg border-2 border-leaf-600 bg-leaf-50 p-3 font-medium">{notice}</p>}
@@ -109,21 +110,21 @@ export function IssueManager() {
             {ACTIVITY_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
         </div>
-        {filtered && <div className="sm:col-span-2 lg:col-span-6"><button onClick={clearFilters} className={secondaryButton}>Clear filters</button></div>}
+        {filtered && <div className="sm:col-span-2 lg:col-span-6"><Button onClick={clearFilters} variant="secondary">Clear filters</Button></div>}
       </fieldset>
 
       {load.status === 'loading' && <p role="status" className="text-leaf-900/70">Loading issues...</p>}
       {load.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">
           {load.message}
-          <button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} className={`${secondaryButton} ml-4`}>Try again</button>
+          <Button onClick={() => { setLoad({ status: 'loading' }); setReloadKey((k) => k + 1); }} variant="secondary" className="ml-4">Try again</Button>
         </div>
       )}
 
       {load.status === 'ready' && load.data.total === 0 && (
         <div className="rounded-xl border-2 border-dashed border-leaf-100 bg-white p-8 text-center">
-          {status === 'archived' ? <p>No archived farm concerns.</p> : filtered ? (<><p>No issues match these filters.</p><button onClick={clearFilters} className={`${secondaryButton} mt-3`}>Clear filters</button></>)
-            : (<><p>No issues recorded yet.</p><button onClick={() => setOpen({ kind: 'create' })} className={`${primaryButton} mt-3`}>Record the first issue</button></>)}
+          {status === 'archived' ? <p>No archived farm concerns.</p> : filtered ? (<><p>No issues match these filters.</p><Button onClick={clearFilters} variant="secondary" className="mt-3">Clear filters</Button></>)
+            : (<><p>No issues recorded yet.</p><Button onClick={() => setOpen({ kind: 'create' })} variant="primary" className="mt-3">Record the first issue</Button></>)}
         </div>
       )}
 
@@ -161,9 +162,9 @@ export function IssueManager() {
                       <td className="p-3">{r.createdByName}</td>
                       <td className="min-w-48 p-3 align-middle">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {canEdit && r.status === 'active' && <button onClick={() => setOpen({ kind: 'edit', record: r })} className={primaryButton} aria-label={`Edit issue of ${showDate(r.issueDate)}`}>Edit</button>}
-                          {isManager && r.status === 'active' && <button onClick={() => setOpen({ kind: 'archive', record: r })} className={destructiveButton} aria-label={`Archive issue of ${showDate(r.issueDate)}`}>Archive</button>}
-                          {isManager && r.status === 'archived' && <button onClick={() => void unarchive(r)} className={secondaryButton} aria-label={`Unarchive issue of ${showDate(r.issueDate)}`}>Unarchive</button>}
+                          {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit issue of ${showDate(r.issueDate)}`}>Edit</Button>}
+                          {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive issue of ${showDate(r.issueDate)}`}>Archive</Button>}
+                          {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive issue of ${showDate(r.issueDate)}`}>Unarchive</Button>}
                         </div>
                       </td>
                     </tr>

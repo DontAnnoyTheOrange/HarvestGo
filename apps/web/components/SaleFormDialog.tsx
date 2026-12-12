@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import {
@@ -8,7 +9,7 @@ import {
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 type Field = 'cropId' | 'harvestId' | 'saleDate' | 'saleType' | 'productName' | 'quantity' | 'unit' | 'amount';
 
@@ -97,8 +98,8 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
             <p className="font-semibold">This looks like a duplicate.</p>
             <p>A sale with the same crop, date, type and amount is already recorded. Save it anyway?</p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={() => { setDuplicate(false); void save(true); }} className={primaryButton}>Save anyway</button>
-              <button type="button" onClick={() => setDuplicate(false)} className={secondaryButton}>Go back and check</button>
+              <Button type="button" onClick={() => { setDuplicate(false); void save(true); }} variant="primary">Save anyway</Button>
+              <Button type="button" onClick={() => setDuplicate(false)} variant="secondary">Go back and check</Button>
             </div>
           </div>
         )}
@@ -200,8 +201,8 @@ export function SaleFormDialog({ record, crops, onSaved, onClose }: {
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Save'}</button>
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Saving...' : 'Save'}</Button>
         </div>
       </form>
     </Dialog>

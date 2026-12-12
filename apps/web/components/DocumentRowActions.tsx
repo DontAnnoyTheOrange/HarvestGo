@@ -1,8 +1,8 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { destructiveButton, primaryButton, secondaryButton } from './Dialog';
 
 type Action = { label: string; onSelect: () => void; destructive?: boolean; icon: 'edit' | 'replace' | 'archive' };
 
@@ -63,17 +63,17 @@ export function DocumentRowActions({ label, directAction, actions }: { label: st
 
   return (
     <div className="flex shrink-0 items-center justify-end gap-2 whitespace-nowrap">
-      <button type="button" onClick={directAction} className={`${primaryButton} min-h-9 px-3 py-1.5`} aria-label={`View ${label}`}>View</button>
-      {singleAction && <button type="button" onClick={singleAction.onSelect} className={`${singleAction.destructive ? destructiveButton : secondaryButton} min-h-9 px-3 py-1.5`} aria-label={`${singleAction.label} ${label}`}>{singleAction.label}</button>}
+      <Button type="button" onClick={directAction} variant="outline" className="min-h-9 px-3 py-1.5" aria-label={`View ${label}`}>View</Button>
+      {singleAction && <Button type="button" onClick={singleAction.onSelect} variant={singleAction.destructive ? 'danger' : 'secondary'} className="min-h-9 px-3 py-1.5" aria-label={`${singleAction.label} ${label}`}>{singleAction.label}</Button>}
       {actions.length >= 2 && <>
-        <button ref={triggerRef} type="button" aria-label={`More actions for ${label}`} aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((value) => !value)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-400/35" title="More actions">
+        <Button ref={triggerRef} type="button" aria-label={`More actions for ${label}`} aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((value) => !value)} variant="secondary" className="h-9 w-9 min-h-9 p-0" title="More actions">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
-        </button>
+        </Button>
         {open && typeof document !== 'undefined' && createPortal(
           <div ref={menuRef} id={menuId} role="menu" aria-label={`Actions for ${label}`} className="fixed z-[100] w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl" style={position}>
-            {actions.map((action) => <button key={action.label} type="button" role="menuitem" onClick={() => { setOpen(false); action.onSelect(); }} className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-600 ${action.destructive ? 'text-red-700 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-100'}`}>
+            {actions.map((action) => <Button key={action.label} type="button" role="menuitem" onClick={() => { setOpen(false); action.onSelect(); }} variant="unstyled" className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium ${action.destructive ? 'text-red-700 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-100'}`}>
               <Icon kind={action.icon} />{action.label}
-            </button>)}
+            </Button>)}
           </div>, document.body,
         )}
       </>}

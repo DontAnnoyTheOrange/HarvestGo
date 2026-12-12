@@ -76,6 +76,10 @@ h2.sec{font-size:10.5pt;margin:12px 0 6px;font-weight:bold}
 table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 .grid th,.grid td{border:1px solid #000;padding:5px 7px;vertical-align:top;word-wrap:break-word}
 .grid th{text-align:center;font-weight:bold}
+.grid{overflow-wrap:anywhere}
+.grid thead{display:table-header-group}
+.grid tfoot{display:table-row-group}
+.participant-grid tr{break-inside:avoid-page}
 .grid td.items div{font-weight:bold;text-align:center;margin:1px 0}
 .grid td.num{text-align:center}
 .grid ol{margin:0;padding-left:20px}
@@ -133,8 +137,23 @@ function servicesBlock(c: ReportTemplateConfig, d: ReportData): string {
     `<th rowspan="2">${esc(h.participantType)}</th><th colspan="3">${esc(h.participants)}</th></tr>` +
     `<tr><th>${esc(h.male)}</th><th>${esc(h.female)}</th><th>${esc(h.total)}</th></tr></thead>` +
     `<tbody><tr><td>${esc(c.farmShortName)}</td><td><ol>${items}</ol></td><td class="num">${activities}</td>` +
-    `<td>${esc(d.participantTypes.map((n) => n.replace(/\s*\([^)]*\)\s*$/, '')).join(', '))}</td><td class="num">${male}</td><td class="num">${female}</td><td class="num">${male + female}</td></tr></tbody></table>` +
+    `<td>${esc(d.participants.map((p) => p.name.replace(/\s*\([^)]*\)\s*$/, '')).join(', '))}</td><td class="num">${male}</td><td class="num">${female}</td><td class="num">${male + female}</td></tr></tbody></table>` +
     (s.footnote ? `<p class="note">${esc(s.footnote)}</p>` : '')
+  );
+}
+
+function participantsBlock(data: ReportData): string {
+  if (data.participants.length === 0) return '';
+  const rows = data.participants.map((participant) =>
+    `<tr><td>${esc(participant.name)}</td><td class="num">${participant.male}</td><td class="num">${participant.female}</td><td class="num">${participant.total}</td></tr>`,
+  ).join('');
+  const male = data.participants.reduce((sum, participant) => sum + participant.male, 0);
+  const female = data.participants.reduce((sum, participant) => sum + participant.female, 0);
+  return (
+    `<h2 class="sec">Participant Attendance</h2>` +
+    `<table class="grid participant-grid"><colgroup><col style="width:58%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>` +
+    `<thead><tr><th>Participant Type</th><th>Male</th><th>Female</th><th>Total</th></tr></thead>` +
+    `<tbody>${rows}</tbody><tfoot><tr><th>Grand Total</th><th class="num">${male}</th><th class="num">${female}</th><th class="num">${male + female}</th></tr></tfoot></table>`
   );
 }
 
@@ -197,8 +216,10 @@ export function renderReportHtml(input: ReportHtmlInput): string {
     pages.push(
       `${hdr}<div class="title">${esc(c.reportTitle)}</div>${period}` +
         `<p class="farm">${esc(c.farmLabel)} <span>${esc(c.farmName)}</span></p>` +
-        servicesBlock(c, d),
+        servicesBlock(c, d) + participantsBlock(d),
     );
+  } else if (d.participants.length > 0) {
+    pages.push(hdr + participantsBlock(d));
   }
 
   const ab: string[] = [];

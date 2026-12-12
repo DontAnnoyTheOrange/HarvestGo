@@ -58,7 +58,7 @@ describe('uploadDocument', () => {
   it('refuses a PDF marked as a "photo"', async () => {
     const db = fakeDb([]);
     await expect(uploadDocument(actor('administrative_staff', 'u1', db), { buffer: Buffer.from('%PDF-1.4 hi'), originalname: 'a.pdf' }, fields))
-      .rejects.toMatchObject({ status: 400, details: { kind: expect.any(Array) } });
+      .rejects.toMatchObject({ status: 415 });
     expect(db.upload).not.toHaveBeenCalled();
   });
 

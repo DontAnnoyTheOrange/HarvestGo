@@ -90,20 +90,28 @@ function setControlValue(element: HTMLInputElement | HTMLSelectElement, value: s
 }
 
 describe('CropRequestsManager stock-aware requests', () => {
-  it('shows available stock and disables crops without any available unit', async () => {
+  it('shows searchable stock-aware suggestions and disables crops without any available unit', async () => {
     const view = await renderManager();
     try {
       await openRequestForm(view.container);
-      const crop = view.container.querySelector<HTMLSelectElement>('#request-crop');
+      const crop = view.container.querySelector<HTMLInputElement>('#request-crop');
       if (!crop) throw new Error('Crop selector is missing.');
-      await act(async () => setControlValue(crop, '11111111-1111-4111-8111-111111111111'));
-      const unavailable = Array.from(crop.options).find((option) => option.value === '22222222-2222-4222-8222-222222222222');
+      await act(async () => crop.focus());
+      expect(crop.getAttribute('role')).toBe('combobox');
+      expect(view.container.textContent).toContain('Kamatis');
+      expect(view.container.textContent).toContain('Papaya');
+      expect(view.container.textContent).toContain('Unavailable — no stock');
+      const unavailable = view.container.querySelector<HTMLButtonElement>('#request-crop-option-22222222-2222-4222-8222-222222222222');
       expect(unavailable?.disabled).toBe(true);
-      expect(unavailable?.textContent).toContain('no stock available');
+      await act(async () => setControlValue(crop, 'Kam'));
+      expect(view.container.textContent).not.toContain('Papaya');
+      await act(async () => crop.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+      expect(crop.getAttribute('aria-activedescendant')).toBe('request-crop-option-11111111-1111-4111-8111-111111111111');
+      await act(async () => crop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
       expect(view.container.textContent).toContain('12.5 kg');
       expect(view.container.textContent).toContain('Available: 12.5 kg');
       const units = view.container.querySelectorAll<HTMLSelectElement>('select');
-      expect(Array.from(units[1]?.options ?? []).map((option) => option.value)).toEqual(['kg', 'g']);
+      expect(Array.from(units[0]?.options ?? []).map((option) => option.value)).toEqual(['kg', 'g']);
     } finally {
       view.unmount();
     }
@@ -119,11 +127,14 @@ describe('CropRequestsManager stock-aware requests', () => {
     const view = await renderManager();
     try {
       await openRequestForm(view.container);
-      const crop = view.container.querySelector<HTMLSelectElement>('#request-crop');
+      const crop = view.container.querySelector<HTMLInputElement>('#request-crop');
       const quantity = view.container.querySelector<HTMLInputElement>('input[type="number"]');
       const form = view.container.querySelector('form');
       if (!crop || !quantity || !form) throw new Error('Crop request form is incomplete.');
-      await act(async () => setControlValue(crop, '11111111-1111-4111-8111-111111111111'));
+      await act(async () => setControlValue(crop, 'Kamatis'));
+      const suggestion = view.container.querySelector<HTMLButtonElement>('#request-crop-option-11111111-1111-4111-8111-111111111111');
+      if (!suggestion) throw new Error('Available crop suggestion is missing.');
+      await act(async () => suggestion.click());
       await act(async () => setControlValue(quantity, '13'));
       await act(async () => {
         form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -132,6 +143,25 @@ describe('CropRequestsManager stock-aware requests', () => {
       expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
       expect(quantity.getAttribute('aria-invalid')).toBe('true');
       expect(view.container.textContent).toContain('Only 12.5 kg of Kamatis is available.');
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not accept arbitrary crop names without selecting a registered crop', async () => {
+    const view = await renderManager();
+    try {
+      await openRequestForm(view.container);
+      const crop = view.container.querySelector<HTMLInputElement>('#request-crop');
+      const form = view.container.querySelector('form');
+      if (!crop || !form) throw new Error('Crop request form is incomplete.');
+      await act(async () => setControlValue(crop, 'Not registered'));
+      expect(view.container.textContent).toContain('No matching crops found.');
+      await act(async () => {
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await Promise.resolve();
+      });
+      expect(mocks.apiFetch).not.toHaveBeenCalled();
     } finally {
       view.unmount();
     }

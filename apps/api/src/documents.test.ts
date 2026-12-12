@@ -26,8 +26,8 @@ const app = () => request(createApp());
 const as = (r: request.Test) => r.set('Cookie', `${ACCESS_COOKIE}=acc`).set(CSRF_HEADER, CSRF_VALUE);
 const recId = '9b1c2d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
 const actId = '3f2a4d3e-6a52-4b52-9a4e-1c2d3e4f5a6b';
-const file = Buffer.from('%PDF-1.4 pretend file bytes');
-const upload = () => as(app().post('/api/v1/documents')).field('kind', 'supporting_document').attach('file', file, { filename: 'receipt.pdf', contentType: 'application/pdf' });
+const file = Buffer.from('pretend photo bytes');
+const upload = () => as(app().post('/api/v1/documents')).field('kind', 'photo').attach('file', file, { filename: 'farm-photo.jpg', contentType: 'image/jpeg' });
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -49,8 +49,8 @@ describe('Administrative Staff', () => {
     const up = await upload().field('caption', 'Receipt for substrate').field('documentDate', '2026-06-10').field('activityId', '');
     expect(up.status).toBe(201);
     const [, sent, fields] = [fake.uploadDocument.mock.calls[0]?.[0], fake.uploadDocument.mock.calls[0]?.[1], fake.uploadDocument.mock.calls[0]?.[2]];
-    expect(sent.originalname).toBe('receipt.pdf');
-    expect(fields).toEqual({ kind: 'supporting_document', caption: 'Receipt for substrate', documentDate: '2026-06-10', activityId: null });
+    expect(sent.originalname).toBe('farm-photo.jpg');
+    expect(fields).toEqual({ kind: 'photo', caption: 'Receipt for substrate', documentDate: '2026-06-10', activityId: null });
 
     fake.createDocumentUrl.mockResolvedValue({ url: 'https://example/x', expiresInSeconds: 300 });
     expect((await as(app().get(`/api/v1/documents/${recId}/url`))).status).toBe(200);
@@ -118,6 +118,7 @@ describe('Administrative Staff', () => {
   it('is stopped by a bad kind, a future date, a long caption or a bad activity id', async () => {
     const cases: [string, Record<string, string>][] = [
       ['kind', { kind: 'virus' }],
+      ['kind', { kind: 'supporting_document' }],
       ['documentDate', { documentDate: '2999-01-01' }],
       ['caption', { caption: 'x'.repeat(301) }],
       ['activityId', { activityId: 'banana' }],

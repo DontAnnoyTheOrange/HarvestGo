@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import { useState } from 'react';
 import { z } from 'zod';
 import {
@@ -9,7 +10,7 @@ import {
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { peso, QUARTER_LABELS, showDate } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 const previewAnswer = z.object({ data: reportDataSchema });
 const sum = (rows: { amount: number }[]) => rows.reduce((n, r) => n + r.amount, 0);
@@ -110,7 +111,7 @@ export function GenerateReportDialog({ template, onDone, onClose }: {
           <h3 id="g-review" className="mb-2 font-semibold">1. Review the numbers</h3>
           {preview.state.status === 'loading' && <p role="status" className="text-sm text-leaf-900/60">Adding up the quarter...</p>}
           {preview.state.status === 'error' && (
-            <p role="alert" className="text-sm text-red-800">{preview.state.message} <button onClick={preview.reload} className="underline">Try again</button></p>
+            <p role="alert" className="text-sm text-red-800">{preview.state.message}             <Button onClick={preview.reload} variant="secondary">Try again</Button></p>
           )}
           {preview.state.status === 'ready' && <Summary d={preview.state.data.data} />}
           <p className="mt-1 text-xs text-leaf-900/60">{showDate(range.from)} to {showDate(range.to)}. These come straight from your records.</p>
@@ -155,10 +156,10 @@ export function GenerateReportDialog({ template, onDone, onClose }: {
         {busy && <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm">Making your PDF. This can take up to a minute, please wait...</p>}
 
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>Cancel</button>
-          <button type="button" onClick={() => void generate()} disabled={busy || preview.state.status === 'error'} className={primaryButton}>
+          <Button type="button" onClick={onClose} disabled={busy} variant="secondary">Cancel</Button>
+          <Button type="button" onClick={() => void generate()} disabled={busy || preview.state.status === 'error'} variant="primary">
             {busy ? 'Making the PDF...' : `${photosOn ? '' : '2. '}Make the report`}
-          </button>
+          </Button>
         </div>
       </div>
     </Dialog>

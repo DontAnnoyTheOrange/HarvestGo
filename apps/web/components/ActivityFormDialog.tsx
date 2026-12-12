@@ -1,22 +1,30 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Button } from './Button';
+import { useRef, useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import {
   SERVICE_TYPES, SERVICE_TYPE_LABELS, createActivitySchema, todayInManila, updateActivitySchema,
-  type ActivityRecord, type ParticipantType, type ServiceType,
+  type ActivityRecord, type ServiceType,
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 type Field = 'serviceType' | 'title' | 'activityDate' | 'description' | 'scope' | 'attendance';
-type Counts = Record<number, { male: string; female: string }>;
+type AttendanceDraft = {
+  key: string;
+  participantTypeId: number | null;
+  originalName: string | null;
+  name: string;
+  male: string;
+  female: string;
+};
 
-/** Blank means 0. Anything else must be a whole number (checked by the rules). */
 const toNumber = (text: string) => (text.trim() === '' ? 0 : Number(text.trim()));
+const countValue = (text: string) => (/^\d*$/.test(text) ? toNumber(text) : 0);
 
-export function ActivityFormDialog({ record, types, onSaved, onClose }: {
-  record?: ActivityRecord; types: ParticipantType[]; onSaved: (message: string) => void; onClose: () => void;
+export function ActivityFormDialog({ record, onSaved, onClose }: {
+  record?: ActivityRecord; onSaved: (message: string) => void; onClose: () => void;
 }) {
   const editing = !!record;
   const [serviceType, setServiceType] = useState<ServiceType>(record?.serviceType ?? 'training');
@@ -24,34 +32,56 @@ export function ActivityFormDialog({ record, types, onSaved, onClose }: {
   const [activityDate, setActivityDate] = useState(record?.activityDate ?? todayInManila());
   const [description, setDescription] = useState(record?.description ?? '');
   const [scope, setScope] = useState(record?.scope ?? '');
-  const [counts, setCounts] = useState<Counts>(() => {
-    const start: Counts = {};
-    for (const a of record?.attendance ?? []) start[a.participantTypeId] = { male: String(a.male), female: String(a.female) };
-    return start;
-  });
+  const nextRow = useRef(0);
+  const [rows, setRows] = useState<AttendanceDraft[]>(() => (record?.attendance ?? []).map((a, index) => ({
+    key: `saved-${a.participantTypeId ?? index}`,
+    participantTypeId: a.participantTypeId,
+    originalName: a.participantTypeName,
+    name: a.participantTypeName,
+    male: String(a.male),
+    female: String(a.female),
+  })));
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const existing = new Set((record?.attendance ?? []).map((a) => a.participantTypeId));
-  const cell = (id: number, which: 'male' | 'female') => counts[id]?.[which] ?? '';
-  const setCell = (id: number, which: 'male' | 'female', value: string) =>
-    setCounts((c) => ({ ...c, [id]: { male: c[id]?.male ?? '', female: c[id]?.female ?? '', [which]: value } }));
+  const updateRow = (key: string, field: 'name' | 'male' | 'female', value: string) => {
+    setRows((current) => current.map((row) => row.key === key ? { ...row, [field]: value } : row));
+    setErrors((current) => ({ ...current, attendance: undefined }));
+  };
+  const addRow = () => {
+    nextRow.current += 1;
+    setRows((current) => [...current, {
+      key: `new-${nextRow.current}`, participantTypeId: null, originalName: null, name: '', male: '', female: '',
+    }]);
+  };
+  const removeRow = (key: string) => {
+    setRows((current) => current.filter((row) => row.key !== key));
+    setErrors((current) => ({ ...current, attendance: undefined }));
+  };
 
-  const totalOf = (which: 'male' | 'female') => types.reduce((n, t) => n + (Number.isFinite(toNumber(cell(t.id, which))) ? toNumber(cell(t.id, which)) : 0), 0);
-  const maleTotal = totalOf('male');
-  const femaleTotal = totalOf('female');
+  const maleTotal = rows.reduce((total, row) => total + countValue(row.male), 0);
+  const femaleTotal = rows.reduce((total, row) => total + countValue(row.female), 0);
 
   async function save(confirmDuplicate: boolean) {
     setFormError(null);
-    // Send a row when something was typed, or when the row already existed (so it can be corrected to 0).
-    const attendance = types
-      .filter((t) => cell(t.id, 'male').trim() !== '' || cell(t.id, 'female').trim() !== '' || existing.has(t.id))
-      .map((t) => ({ participantTypeId: t.id, male: toNumber(cell(t.id, 'male')), female: toNumber(cell(t.id, 'female')) }));
+    const names = rows.map((row) => row.name.trim().toLocaleLowerCase());
+    if (new Set(names).size !== names.length) {
+      setErrors((current) => ({ ...current, attendance: 'Each participant type can appear only once.' }));
+      return;
+    }
+
+    const attendance = rows.map((row) => {
+      const name = row.name.trim();
+      const unchangedReference = row.participantTypeId !== null
+        && row.originalName?.toLocaleLowerCase() === name.toLocaleLowerCase();
+      return unchangedReference
+        ? { participantTypeId: row.participantTypeId!, male: toNumber(row.male), female: toNumber(row.female) }
+        : { participantTypeName: name, male: toNumber(row.male), female: toNumber(row.female) };
+    });
     const payload = { serviceType, title, activityDate, description, scope, attendance };
 
-    // Quick check on the screen; the server checks again.
     const check = editing
       ? updateActivitySchema.safeParse(payload)
       : createActivitySchema.safeParse(confirmDuplicate ? { ...payload, confirmDuplicate: true } : payload);
@@ -79,9 +109,38 @@ export function ActivityFormDialog({ record, types, onSaved, onClose }: {
 
   const a11y = (id: Field) => ({ 'aria-invalid': !!errors[id], 'aria-describedby': errors[id] ? `${id}-error` : undefined });
   const err = (id: Field) => (errors[id] ? <p id={`${id}-error`} className="mt-1 text-sm text-red-700">{errors[id]}</p> : null);
+  const countInput = (row: AttendanceDraft, field: 'male' | 'female') => (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      aria-label={`${row.name || 'Participant'}, ${field}`}
+      value={row[field]}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (/^\d*$/.test(value)) updateRow(row.key, field, value);
+      }}
+      className={`${inputClass} !mt-0 !px-2 !py-1`}
+      autoComplete="off"
+      {...a11y('attendance')}
+    />
+  );
+  const participantInput = (row: AttendanceDraft) => (
+    <input
+      type="text"
+      maxLength={80}
+      aria-label="Participant type"
+      placeholder="e.g. Agricultural Students"
+      value={row.name}
+      onChange={(event) => updateRow(row.key, 'name', event.target.value)}
+      className={`${inputClass} !mt-0`}
+      autoComplete="off"
+      {...a11y('attendance')}
+    />
+  );
 
   return (
-    <Dialog title={editing ? 'Edit activity' : 'Record an activity'} onClose={onClose}>
+    <Dialog title={editing ? 'Edit activity' : 'Record an activity'} onClose={onClose} className="max-w-3xl">
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); setDuplicate(false); void save(false); }} noValidate className="space-y-4">
         {formError && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900">{formError}</p>}
         {duplicate && (
@@ -89,8 +148,8 @@ export function ActivityFormDialog({ record, types, onSaved, onClose }: {
             <p className="font-semibold">This looks like a duplicate.</p>
             <p>An activity with the same title, type and date is already recorded. Save it anyway?</p>
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={() => { setDuplicate(false); void save(true); }} className={primaryButton}>Save anyway</button>
-              <button type="button" onClick={() => setDuplicate(false)} className={secondaryButton}>Go back and check</button>
+              <Button type="button" onClick={() => { setDuplicate(false); void save(true); }} variant="primary">Save anyway</Button>
+              <Button type="button" onClick={() => setDuplicate(false)} variant="secondary">Go back and check</Button>
             </div>
           </div>
         )}
@@ -124,50 +183,77 @@ export function ActivityFormDialog({ record, types, onSaved, onClose }: {
         </div>
 
         <fieldset>
-          <legend className="text-sm font-semibold">Head-count (how many attended)</legend>
+          <legend className="text-sm font-semibold">Participants and head-counts</legend>
           <p className="mt-1 text-xs text-leaf-900/70">
-            Type only <strong>numbers</strong>. Do not enter names. Leave a box empty for none. Fill in only the types that attended.
+            Add the participant categories that attended. Blank counts are zero; totals are calculated automatically.
           </p>
-          <div className="mt-2 overflow-x-auto rounded-lg border-2 border-leaf-100">
-            <table className="w-full min-w-[22rem] text-left text-sm">
+          <div className="mt-3 hidden overflow-x-auto rounded-lg border-2 border-leaf-100 sm:block">
+            <table className="w-full min-w-[35rem] text-left text-sm">
               <caption className="sr-only">Head-count by participant type</caption>
               <thead className="bg-leaf-50">
                 <tr>
                   <th scope="col" className="p-2">Participant type</th>
-                  <th scope="col" className="w-20 p-2">Male</th>
-                  <th scope="col" className="w-20 p-2">Female</th>
-                  <th scope="col" className="w-16 p-2 text-right">Total</th>
+                  <th scope="col" className="w-24 p-2">Male</th>
+                  <th scope="col" className="w-24 p-2">Female</th>
+                  <th scope="col" className="w-20 p-2 text-right">Total</th>
+                  <th scope="col" className="w-24 p-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                {types.map((t) => {
-                  const rowTotal = (Number.isFinite(toNumber(cell(t.id, 'male'))) ? toNumber(cell(t.id, 'male')) : 0) + (Number.isFinite(toNumber(cell(t.id, 'female'))) ? toNumber(cell(t.id, 'female')) : 0);
-                  return (
-                    <tr key={t.id} className="border-t border-leaf-100">
-                      <th scope="row" className="p-2 font-medium">{t.name}</th>
-                      <td className="p-1"><input inputMode="numeric" aria-label={`${t.name}, male`} value={cell(t.id, 'male')} onChange={(e) => setCell(t.id, 'male', e.target.value)} className={`${inputClass} !mt-0 !px-2 !py-1`} autoComplete="off" /></td>
-                      <td className="p-1"><input inputMode="numeric" aria-label={`${t.name}, female`} value={cell(t.id, 'female')} onChange={(e) => setCell(t.id, 'female', e.target.value)} className={`${inputClass} !mt-0 !px-2 !py-1`} autoComplete="off" /></td>
-                      <td className="p-2 text-right">{rowTotal}</td>
-                    </tr>
-                  );
-                })}
+                {rows.map((row) => (
+                  <tr key={row.key} className="border-t border-leaf-100">
+                    <td className="p-2">{participantInput(row)}</td>
+                    <td className="p-2">{countInput(row, 'male')}</td>
+                    <td className="p-2">{countInput(row, 'female')}</td>
+                    <td className="p-2 text-right">{countValue(row.male) + countValue(row.female)}</td>
+                    <td className="p-2 text-right">
+                      <Button type="button" onClick={() => removeRow(row.key)} variant="danger" aria-label={`Remove ${row.name || 'participant'} row`}>Remove</Button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
               <tfoot className="border-t-2 border-leaf-100 bg-leaf-50 font-semibold">
                 <tr>
-                  <th scope="row" className="p-2">All participants</th>
+                  <th scope="row" className="p-2">Grand total</th>
                   <td className="p-2">{maleTotal}</td>
                   <td className="p-2">{femaleTotal}</td>
                   <td className="p-2 text-right">{maleTotal + femaleTotal}</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>
           </div>
+
+          <div className="mt-3 space-y-3 sm:hidden">
+            {rows.map((row) => (
+              <article key={row.key} className="space-y-3 rounded-lg border-2 border-leaf-100 bg-white p-3">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <label className="block text-sm font-medium">Participant type</label>
+                    {participantInput(row)}
+                  </div>
+                  <Button type="button" onClick={() => removeRow(row.key)} variant="danger" aria-label={`Remove ${row.name || 'participant'} row`}>Remove</Button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-medium">Male{countInput(row, 'male')}</label>
+                  <label className="block text-sm font-medium">Female{countInput(row, 'female')}</label>
+                </div>
+                <p className="text-right text-sm font-semibold">Total: {countValue(row.male) + countValue(row.female)}</p>
+              </article>
+            ))}
+            <div className="grid grid-cols-3 gap-2 rounded-lg bg-leaf-50 p-3 text-center text-sm font-semibold">
+              <p>Male<br />{maleTotal}</p>
+              <p>Female<br />{femaleTotal}</p>
+              <p>Grand total<br />{maleTotal + femaleTotal}</p>
+            </div>
+          </div>
           {err('attendance')}
+          <Button type="button" onClick={addRow} variant="primary" className="mt-3">Add participant</Button>
         </fieldset>
 
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Save'}</button>
+        <div className="flex flex-col-reverse justify-end gap-3 pt-2 sm:flex-row">
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Saving...' : 'Save'}</Button>
         </div>
       </form>
     </Dialog>

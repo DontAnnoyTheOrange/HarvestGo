@@ -12,11 +12,12 @@ import { HttpError } from '../utils/errors.js';
 // Pulls in the recorder's name and every head-count row (with the participant type's name) in one request.
 const SELECT =
   'id, service_type, title, activity_date, description, scope, status, created_by, created_at, ' +
-  'profiles(full_name), activity_attendance(participant_type_id, male_count, female_count, participant_types(name))';
+  'profiles(full_name), activity_attendance(participant_type_id, participant_type_name, male_count, female_count, participant_types(name))';
 
 const nameRow = z.object({ name: z.string() });
 const attendanceRow = z.object({
-  participant_type_id: z.number(),
+  participant_type_id: z.number().nullable(),
+  participant_type_name: z.string().nullable(),
   male_count: z.number(),
   female_count: z.number(),
   participant_types: z.union([nameRow, z.array(nameRow)]).nullable(),
@@ -40,11 +41,11 @@ function toRecord(raw: unknown): ActivityRecord {
   const attendance = r.activity_attendance
     .map((a) => ({
       participantTypeId: a.participant_type_id,
-      participantTypeName: oneOf(a.participant_types)?.name ?? '',
+      participantTypeName: a.participant_type_name ?? oneOf(a.participant_types)?.name ?? '',
       male: a.male_count,
       female: a.female_count,
     }))
-    .sort((a, b) => a.participantTypeId - b.participantTypeId);
+    .sort((a, b) => a.participantTypeName.localeCompare(b.participantTypeName, undefined, { sensitivity: 'base' }));
   const male = attendance.reduce((n, a) => n + a.male, 0);
   const female = attendance.reduce((n, a) => n + a.female, 0);
   return {
@@ -123,6 +124,16 @@ async function saveAll(actor: AuthContext, id: string | null, input: UpdateActiv
   if (error) {
     if (error.message.includes('ACTIVITY_NOT_FOUND_OR_FORBIDDEN')) {
       throw new HttpError(403, 'FORBIDDEN', 'You can only change activities you entered yourself.');
+    }
+    if (error.message.includes('DUPLICATE_PARTICIPANT_TYPE')) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Please correct the participant categories.', {
+        attendance: ['Each participant type can appear only once.'],
+      });
+    }
+    if (error.message.includes('INVALID_ATTENDANCE')) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Please enter valid participant types and whole-number headcounts.', {
+        attendance: ['Use one participant type and non-negative whole-number counts for each row.'],
+      });
     }
     throwDbError(error, 'Activity');
   }

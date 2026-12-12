@@ -131,7 +131,7 @@ function valueForRow(
 function rowsForBinding(data: ReportData, binding: string): Record<string, unknown>[] {
   switch (binding) {
     case 'report.services': return data.services.map((row) => ({ ...row }));
-    case 'report.participantTypes': return data.participantTypes.map((name) => ({ name }));
+    case 'report.participantTypes': return data.participants.map((row) => ({ ...row }));
     case 'report.yield': return data.yield.map((row) => ({ ...row }));
     case 'report.cost': return data.cost.map((row) => ({ ...row }));
     case 'report.sales': return data.sales.map((row) => ({ ...row }));
@@ -165,10 +165,34 @@ function tableHtml(element: Extract<ReportTemplateDocument['pages'][number]['ele
     ? rows.map((row) => `<tr>${columns.map((column) =>
       `<td style="width:${column.widthPercent}%;text-align:${column.alignment}">${esc(valueForRow(element.binding, column.field, row))}</td>`).join('')}</tr>`).join('')
     : `<tr><td colspan="${columns.length}" class="empty-cell">${esc(element.emptyText)}</td></tr>`;
+  const participantTotals = element.binding === 'report.participantTypes' && rows.length > 0
+    ? `<tfoot><tr class="v2-total-row">${columns.map((column) => {
+      const value = column.field === 'name' ? 'Grand Total'
+        : column.field === 'male' ? data.participants.reduce((sum, row) => sum + row.male, 0)
+          : column.field === 'female' ? data.participants.reduce((sum, row) => sum + row.female, 0)
+            : column.field === 'total' ? data.participants.reduce((sum, row) => sum + row.total, 0)
+              : '';
+      return `<td style="width:${column.widthPercent}%;text-align:${column.alignment}">${esc(String(value))}</td>`;
+    }).join('')}</tr></tfoot>`
+    : '';
   const avoidSplit = element.rowBehavior === 'keep-together' ? 'v2-row-keep' : '';
   const repeatClass = element.repeatHeader ? ' v2-repeat-header' : '';
-  return `<table class="v2-table${repeatClass}" style="font-size:${element.fontSizePt}pt"><thead style="background:${element.headerBackground};color:${element.headerColor}"><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
+  return `<table class="v2-table${repeatClass}" style="font-size:${element.fontSizePt}pt"><thead style="background:${element.headerBackground};color:${element.headerColor}"><tr>${head}</tr></thead><tbody>${body}</tbody>${participantTotals}</table>`
     .replace(/<tr>(?=<td)/g, `<tr class="${avoidSplit}">`);
+}
+
+function participantAppendix(data: ReportData, pageId: string): string {
+  if (data.participants.length === 0) return '';
+  const rows = data.participants.map((participant) =>
+    `<tr class="v2-row-keep"><td>${esc(participant.name)}</td><td>${participant.male}</td><td>${participant.female}</td><td>${participant.total}</td></tr>`,
+  ).join('');
+  const male = data.participants.reduce((sum, participant) => sum + participant.male, 0);
+  const female = data.participants.reduce((sum, participant) => sum + participant.female, 0);
+  return `<section class="v2-page v2-participants-page" data-page-id="${esc(pageId)}"><div class="v2-flow">` +
+    `<h2 class="v2-participants-title">Participant Attendance</h2>` +
+    `<table class="v2-table v2-repeat-header"><thead><tr><th>Participant Type</th><th>Male</th><th>Female</th><th>Total</th></tr></thead>` +
+    `<tbody>${rows}</tbody><tfoot><tr class="v2-total-row"><th>Grand Total</th><th>${male}</th><th>${female}</th><th>${male + female}</th></tr></tfoot></table>` +
+    `</div></section>`;
 }
 
 function photoFigure(
@@ -282,10 +306,12 @@ body{font-family:Caladea,serif;font-size:10pt;color:#000}
 .v2-table{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:auto}
 .v2-table.v2-repeat-header thead{display:table-header-group}
 .v2-table:not(.v2-repeat-header) thead{display:table-row-group}
-.v2-table tfoot{display:table-footer-group}
+.v2-table tfoot{display:table-row-group}
 .v2-table th,.v2-table td{border:0.2mm solid #333;padding:1.5mm;vertical-align:top;overflow-wrap:anywhere}
 .v2-table tr{break-inside:auto}
 .v2-table tr.v2-row-keep{break-inside:avoid-page}
+.v2-total-row{font-weight:700;background:#f1f5f1}
+.v2-participants-title{font-size:14pt;font-weight:700;margin:0 0 4mm}
 .empty-cell{text-align:center;font-style:italic}
 .empty-table{font-style:italic}
 .v2-photo-grid{display:grid;gap:3mm;align-items:start}
@@ -323,6 +349,10 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
   }
   const normalized = { ...input, document: parsed.data };
   const warnings = warningsFor(parsed.data);
+  const completeParticipantTable = parsed.data.pages.some((page) => page.elements.some((element) =>
+    element.visible && element.type === 'table' && element.binding === 'report.participantTypes'
+    && ['name', 'male', 'female', 'total'].every((field) =>
+      element.columns.some((column) => column.visible && column.field === field))));
   const pages = parsed.data.pages.flatMap((page) => {
     const groups: typeof page.elements[] = [[]];
     for (const element of page.elements) {
@@ -339,13 +369,16 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
       const positioned: string[] = [];
       for (const element of group) {
         if (element.type === 'page_break') continue;
+        if (element.type === 'table' && element.binding === 'report.participantTypes' && !completeParticipantTable) continue;
         const html = elementHtml(element, normalized);
         if (element.placement.mode === 'positioned') positioned.push(html);
         else regular.push(html);
       }
       return `<section class="v2-page" data-page-id="${esc(page.id)}"><div class="v2-flow">${regular.join('')}</div><div class="v2-position-layer">${positioned.join('')}</div></section>`;
     });
-  }).join('');
+  }).join('') + (!completeParticipantTable && parsed.data.pages[0]
+    ? participantAppendix(input.data, parsed.data.pages[0].id)
+    : '');
   const title = `${parsed.data.name} ${input.year} Q${input.quarter}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"><title>${esc(title)}</title><style>${input.fontCss}${documentCss(normalized)}</style></head><body>${pages}</body></html>`;
   return { html, warnings };

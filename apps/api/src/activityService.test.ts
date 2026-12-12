@@ -26,8 +26,8 @@ const activityRow = {
   id: actId, service_type: 'training', title: 'Mushroom Cultivation Seminar', activity_date: '2026-06-21', description: null, scope: null,
   status: 'active', created_by: 'u1', created_at: '2026-06-21T00:00:00Z', profiles: { full_name: 'Staff Bee' },
   activity_attendance: [
-    { participant_type_id: 2, male_count: 7, female_count: 14, participant_types: { name: 'Farm Youth' } },
-    { participant_type_id: 1, male_count: 10, female_count: 30, participant_types: { name: 'Farmers' } },
+    { participant_type_id: 2, participant_type_name: null, male_count: 7, female_count: 14, participant_types: { name: 'Farm Youth' } },
+    { participant_type_id: 1, participant_type_name: null, male_count: 10, female_count: 30, participant_types: { name: 'Farmers' } },
   ],
 };
 
@@ -46,7 +46,7 @@ describe('createActivity', () => {
       p_id: null, p_service_type: 'training', p_title: 'Mushroom Cultivation Seminar', p_attendance: input.attendance,
     }));
     expect(rec.totals).toEqual({ male: 17, female: 44, total: 61 }); // the ATI sample numbers
-    expect(rec.attendance.map((a) => a.participantTypeName)).toEqual(['Farmers', 'Farm Youth']); // sorted
+    expect(rec.attendance.map((a) => a.participantTypeName)).toEqual(['Farm Youth', 'Farmers']); // sorted by displayed name
   });
 
   it('turns a database "bad reference" into a clear 400', async () => {
@@ -77,6 +77,31 @@ describe('updateActivity / archiveActivity', () => {
     await expect(updateActivity(actor('administrative_staff', 'u1', mine), actId, input)).resolves.toBeDefined();
     const manager = fakeDb([{ data: { id: actId, created_by: 'other', status: 'active' }, error: null }, { data: activityRow, error: null }], { data: actId, error: null });
     await expect(updateActivity(actor('general_manager', 'gm', manager), actId, input)).resolves.toBeDefined();
+  });
+
+  it('loads free-text participant rows alongside historical reference rows', async () => {
+    const customRow = {
+      ...activityRow,
+      activity_attendance: [{
+        participant_type_id: null,
+        participant_type_name: 'Agricultural Students',
+        male_count: 8,
+        female_count: 12,
+        participant_types: null,
+      }],
+    };
+    const db = fakeDb([{ data: [], error: null }, { data: customRow, error: null }], { data: actId, error: null });
+    const rec = await createActivity(actor('administrative_staff', 'u1', db), {
+      ...input,
+      attendance: [{ participantTypeName: 'Agricultural Students', male: 8, female: 12 }],
+    });
+    expect(rec.attendance).toEqual([{
+      participantTypeId: null,
+      participantTypeName: 'Agricultural Students',
+      male: 8,
+      female: 12,
+    }]);
+    expect(rec.totals).toEqual({ male: 8, female: 12, total: 20 });
   });
 
   it('does not allow editing an archived activity until it is restored', async () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -148,7 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="p-8">
         <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">{state.message}</p>
-        <button onClick={() => void reload()} className="mt-4 rounded-lg bg-leaf-700 px-4 py-2 font-semibold text-white">Try again</button>
+        <Button onClick={() => void reload()} variant="secondary" className="mt-4">Try again</Button>
       </div>
     );
   }
@@ -162,14 +163,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Top bar: phones and small tablets only */}
         <header className="sticky top-0 z-20 flex items-center justify-between bg-[#124A2D] px-4 py-3 text-white md:hidden">
           <span className="flex items-center gap-2 text-lg font-bold"><Icon name="harvest" /> HarvestGo</span>
-          <button
+          <Button
             ref={menuButtonRef}
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu" aria-expanded={menuOpen} aria-controls="sidebar"
+            variant="unstyled"
             className="min-h-10 rounded-lg bg-white/10 px-3 text-sm font-semibold transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40"
           >
             Menu
-          </button>
+          </Button>
         </header>
 
         {menuOpen && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
@@ -183,12 +185,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <div className="flex shrink-0 items-center justify-between border-b border-white/15 bg-[#124A2D] px-5 py-5">
             <span className="flex items-center gap-2 text-xl font-bold tracking-tight"><Icon name="harvest" /> HarvestGo</span>
-            <button
+            <Button
               ref={closeRef} onClick={() => setMenuOpen(false)} aria-label="Close menu"
+              variant="unstyled"
               className="min-h-10 rounded-lg bg-white/10 px-3 text-sm font-semibold transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 md:hidden"
             >
               Close
-            </button>
+            </Button>
           </div>
 
           <nav aria-label="Main" className="sidebar-nav-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5 pb-4">
@@ -230,12 +233,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Image src="/settings-gear-white.png" alt="" aria-hidden width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />Settings
               </Link>
-              <button
+              <Button
                 onClick={() => void logout()} disabled={loggingOut}
+                variant="unstyled"
                 className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white/10 px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Icon name="logout" />{loggingOut ? 'Logging out...' : 'Log out'}
-              </button>
+              </Button>
             </div>
           </div>
         </aside>

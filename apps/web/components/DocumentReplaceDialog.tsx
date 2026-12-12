@@ -1,11 +1,12 @@
 'use client';
 
+import { Button } from './Button';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { MAX_UPLOAD_BYTES } from '@harvestgo/shared';
 import { ApiRequestError } from '@/lib/api';
 import { apiUpload } from '@/lib/apiUpload';
 import type { DocumentRecord } from '@harvestgo/shared';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 const isImage = (file: File) =>
   ['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name);
@@ -67,8 +68,8 @@ export function DocumentReplaceDialog({ record, onSaved, onClose }: {
         )}
         {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Replacing...' : 'Replace photo'}</button>
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Replacing...' : 'Replace photo'}</Button>
         </div>
       </form>
     </Dialog>

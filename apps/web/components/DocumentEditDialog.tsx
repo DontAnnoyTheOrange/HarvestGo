@@ -1,12 +1,13 @@
 'use client';
 
+import { Button } from './Button';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import { activityListSchema, todayInManila, updateDocumentSchema, type DocumentRecord } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { showDate } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 type Field = 'caption' | 'documentDate' | 'activityId';
 
@@ -76,8 +77,8 @@ export function DocumentEditDialog({ record, onSaved, onClose }: { record: Docum
           {err('activityId')}
         </div>
         <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Save'}</button>
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Saving...' : 'Save'}</Button>
         </div>
       </form>
     </Dialog>

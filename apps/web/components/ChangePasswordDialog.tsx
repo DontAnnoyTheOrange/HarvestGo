@@ -1,9 +1,10 @@
 'use client';
 
+import { Button } from './Button';
 import { useState, type FormEvent } from 'react';
 import { changeOwnPasswordSchema } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch } from '@/lib/api';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { Dialog, inputClass } from './Dialog';
 
 export function ChangePasswordDialog({ onSaved, onClose }: { onSaved: () => void; onClose: () => void }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -79,8 +80,8 @@ export function ChangePasswordDialog({ onSaved, onClose }: { onSaved: () => void
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showPasswords} onChange={(event) => setShowPasswords(event.target.checked)} /> Show passwords</label>
         {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Change password'}</button>
+          <Button type="button" onClick={onClose} variant="secondary">Cancel</Button>
+          <Button type="submit" disabled={busy} variant="primary">{busy ? 'Saving...' : 'Change password'}</Button>
         </div>
       </form>
     </Dialog>

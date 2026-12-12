@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from './Button';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -11,7 +12,7 @@ import {
 import { amount3, peso, QUARTER_LABELS, showDate } from '@/lib/format';
 import { useApi, type ApiState } from '@/lib/useApi';
 import { useCurrentUser } from './AppShell';
-import { inputClass, secondaryButton } from './Dialog';
+import { inputClass, primaryButton, secondaryButton } from './Dialog';
 
 function Card({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
@@ -28,7 +29,7 @@ function Status<T>({ state, label, children, retry, loading }: { state: ApiState
     return (
       <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
         <p>Could not load {label}. Please try again.</p>
-        <button onClick={retry} className={secondaryButton}>Retry</button>
+        <Button onClick={retry} variant="secondary">Retry</Button>
       </div>
     );
   }
@@ -213,7 +214,7 @@ function LatestRecords({ data, retry }: { data: DashboardLatestRecords; retry: (
           {failedSections.map(([source, message]) => (
             <div key={source} role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
               <span>{message}</span>
-              <button onClick={retry} className={secondaryButton}>Retry</button>
+              <Button onClick={retry} variant="secondary">Retry</Button>
             </div>
           ))}
         </div>
@@ -248,7 +249,7 @@ function FarmSupplyAlertsCard({
       ) : state.status === 'error' ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm text-red-800">
           <p>Could not load farm supply alerts. Check your connection and try again.</p>
-          <button onClick={retry} className={secondaryButton}>Retry</button>
+          <Button onClick={retry} variant="secondary">Retry</Button>
         </div>
       ) : state.data.supplies.length === 0 ? (
         <p className="text-sm text-slate-600">No supplies are at or below their configured low-stock threshold.</p>
@@ -345,18 +346,18 @@ export function DashboardHome() {
               {QUARTERS.map((q) => <option key={q} value={q}>{QUARTER_LABELS[q]}</option>)}
             </select>
           </div>
-          <button
+          <Button
             type="button"
             onClick={refreshOverview}
             disabled={refreshing || isAnyLoading}
             aria-label={refreshing ? 'Refreshing dashboard overview' : 'Refresh dashboard overview'}
-            className={`${secondaryButton} inline-flex h-11 items-center gap-2 px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60`}
+            variant="secondary" className="inline-flex h-11 items-center gap-2 px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 8A6.5 6.5 0 104 14.5M16.5 8V3.5M16.5 8H12" />
             </svg>
             {refreshing ? 'Refreshing...' : 'Refresh overview'}
-          </button>
+          </Button>
         </div>
       </div>
       {refreshMessage && <p role="status" className="text-sm text-leaf-800">{refreshMessage}</p>}
@@ -375,7 +376,7 @@ export function DashboardHome() {
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-green-100">Kabutihan Farm</p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Growing better, together.</h2>
           <p className="mt-2 max-w-lg text-sm text-white/85">Keep your farm records, harvests, and reports moving in one place.</p>
-          <Link href="/harvests" className="mt-5 inline-flex rounded-lg bg-leaf-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-white/40">
+          <Link href="/harvests" className={`${primaryButton} mt-5 focus-visible:ring-white/40`}>
             View harvest &amp; sales
           </Link>
         </div>

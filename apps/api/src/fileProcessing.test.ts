@@ -2,7 +2,6 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { prepareUpload, safeFileName } from './utils/fileProcessing.js';
 
-const pdf = (extraBytes = 0) => Buffer.concat([Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n'), Buffer.alloc(extraBytes)]);
 const jpeg = (w: number, h: number) =>
   sharp({ create: { width: w, height: h, channels: 3, background: { r: 20, g: 120, b: 30 } } })
     .withExif({ IFD0: { Copyright: 'secret-camera-info' } })
@@ -15,7 +14,7 @@ describe('prepareUpload: what is the file REALLY?', () => {
     expect((await sharp(original).metadata()).exif).toBeDefined(); // the test photo does carry hidden data
     const out = await prepareUpload(original);
     const meta = await sharp(out.buffer).metadata();
-    expect(out).toMatchObject({ mime: 'image/jpeg', ext: 'jpg', isImage: true });
+    expect(out).toMatchObject({ mime: 'image/jpeg', ext: 'jpg' });
     expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBeLessThanOrEqual(1600);
     expect(meta.exif).toBeUndefined(); // gone: no camera model, no GPS location
     expect(out.buffer.length).toBeLessThan(original.length);
@@ -32,15 +31,8 @@ describe('prepareUpload: what is the file REALLY?', () => {
     expect(out.mime).toBe('image/jpeg');
   });
 
-  it('keeps a PDF as it is', async () => {
-    const input = pdf();
-    const out = await prepareUpload(input);
-    expect(out).toMatchObject({ mime: 'application/pdf', ext: 'pdf', isImage: false });
-    expect(out.buffer).toBe(input);
-  });
-
-  it('refuses a PDF over 5 MB', async () => {
-    await expect(prepareUpload(pdf(5 * 1024 * 1024 + 10))).rejects.toMatchObject({ status: 413, code: 'FILE_TOO_LARGE' });
+  it('refuses PDF files because documentation uploads are photo-only', async () => {
+    await expect(prepareUpload(Buffer.from('%PDF-1.4\n%%EOF\n'))).rejects.toMatchObject({ status: 415, code: 'UNSUPPORTED_FILE' });
   });
 
   it.each([
@@ -72,7 +64,7 @@ describe('safeFileName', () => {
     expect(safeFileName('a<b>"c|d?.jpg', 'jpg')).toBe('abcd.jpg');
   });
   it('has a fallback and a length limit', () => {
-    expect(safeFileName('', 'pdf')).toBe('file.pdf');
+    expect(safeFileName('', 'jpg')).toBe('file.jpg');
     expect(safeFileName('x'.repeat(500) + '.jpg', 'jpg').length).toBeLessThanOrEqual(154);
   });
 });

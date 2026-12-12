@@ -123,7 +123,7 @@ const templateTableBindingSchema = z.enum([
 const templateTableColumnSchema = z.object({
   field: z.enum([
     'serviceType', 'activities', 'titles', 'male', 'female',
-    'name', 'category', 'crop', 'kg', 'pcs', 'label', 'amount',
+    'total', 'name', 'category', 'crop', 'kg', 'pcs', 'label', 'amount',
     'date', 'problem', 'actionTaken', 'recommendation',
   ]),
   label: text(100),
@@ -238,7 +238,7 @@ const templatePageSchema = z.object({
 
 const tableFieldsByBinding: Record<z.infer<typeof templateTableBindingSchema>, readonly string[]> = {
   'report.services': ['serviceType', 'activities', 'titles', 'male', 'female'],
-  'report.participantTypes': ['name'],
+  'report.participantTypes': ['name', 'male', 'female', 'total'],
   'report.yield': ['category', 'crop', 'kg', 'pcs'],
   'report.cost': ['category', 'label', 'amount'],
   'report.sales': ['category', 'label', 'amount'],
@@ -464,6 +464,12 @@ export const reportDataSchema = z.object({
     }),
   ),
   participantTypes: z.array(z.string()),
+  participants: z.array(z.object({
+    name: z.string(),
+    male: z.number(),
+    female: z.number(),
+    total: z.number(),
+  })).default([]),
   yield: z.array(z.object({ category: z.string(), crop: z.string(), kg: z.coerce.number(), pcs: z.coerce.number() })),
   cost: z.array(line),
   sales: z.array(line),
