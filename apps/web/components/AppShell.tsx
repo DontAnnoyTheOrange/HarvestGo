@@ -203,6 +203,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        onClick={() => setMenuOpen(false)}
                         aria-current={isActive(item.href) ? 'page' : undefined}
                         className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 aria-[current=page]:bg-[#D1FAE5] aria-[current=page]:font-semibold aria-[current=page]:text-[#14532D]"
                       >

@@ -63,40 +63,60 @@ export function UsersManager() {
       )}
       {load.status === 'ready' && load.users.length === 0 && <p>No users yet.</p>}
       {load.status === 'ready' && load.users.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
-          <table className="w-full min-w-[40rem] text-left text-sm">
-            <caption className="sr-only">HarvestGo user accounts</caption>
-            <thead className="bg-leaf-50 text-leaf-900">
-              <tr>
-                <th scope="col" className="p-3">Name</th>
-                <th scope="col" className="p-3">Email</th>
-                <th scope="col" className="p-3">Role</th>
-                <th scope="col" className="p-3">Status</th>
-                <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {load.users.map((u) => (
-                <tr key={u.id} className="border-t border-leaf-100">
-                  <td className="p-3 font-medium">{u.fullName}{u.id === me.id && <span className="ml-2 text-xs text-leaf-900/60">(you)</span>}</td>
-                  <td className="p-3">{u.email}</td>
-                  <td className="p-3">{ROLE_LABELS[u.role]}</td>
-                  <td className="p-3">
-                    <span className={u.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>
-                      {u.isActive ? 'Active' : 'Disabled'}
-                    </span>
-                  </td>
-                  <td className="p-3 align-middle">
-                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                      <Button onClick={() => setOpen({ kind: 'edit', user: u })} variant="outline" aria-label={`Edit ${u.fullName}`}>Edit</Button>
-                      <Button onClick={() => setOpen({ kind: 'reset', user: u })} variant="secondary" aria-label={`Reset password for ${u.fullName}`}>Reset password</Button>
-                    </div>
-                  </td>
+        <>
+          <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
+            <table className="w-full min-w-[40rem] text-left text-sm">
+              <caption className="sr-only">HarvestGo user accounts</caption>
+              <thead className="bg-leaf-50 text-leaf-900">
+                <tr>
+                  <th scope="col" className="p-3">Name</th>
+                  <th scope="col" className="p-3">Email</th>
+                  <th scope="col" className="p-3">Role</th>
+                  <th scope="col" className="p-3">Status</th>
+                  <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {load.users.map((u) => (
+                  <tr key={u.id} className="border-t border-leaf-100">
+                    <td className="p-3 font-medium">{u.fullName}{u.id === me.id && <span className="ml-2 text-xs text-leaf-900/60">(you)</span>}</td>
+                    <td className="p-3">{u.email}</td>
+                    <td className="p-3">{ROLE_LABELS[u.role]}</td>
+                    <td className="p-3">
+                      <span className={u.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>
+                        {u.isActive ? 'Active' : 'Disabled'}
+                      </span>
+                    </td>
+                    <td className="p-3 align-middle">
+                      <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                        <Button onClick={() => setOpen({ kind: 'edit', user: u })} variant="outline" aria-label={`Edit ${u.fullName}`}>Edit</Button>
+                        <Button onClick={() => setOpen({ kind: 'reset', user: u })} variant="secondary" aria-label={`Reset password for ${u.fullName}`}>Reset password</Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="grid gap-3 xl:hidden">
+            {load.users.map((u) => (
+              <article key={u.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="break-words font-semibold">{u.fullName}{u.id === me.id && <span className="ml-2 text-xs font-normal text-leaf-900/60">(you)</span>}</p>
+                  <p className={u.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>{u.isActive ? 'Active' : 'Disabled'}</p>
+                </div>
+                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                  <div><dt className="text-xs text-leaf-900/60">Email</dt><dd className="break-all">{u.email}</dd></div>
+                  <div><dt className="text-xs text-leaf-900/60">Role</dt><dd>{ROLE_LABELS[u.role]}</dd></div>
+                </dl>
+                <div className="flex flex-wrap justify-end gap-2 border-t border-leaf-100 pt-3">
+                  <Button onClick={() => setOpen({ kind: 'edit', user: u })} variant="outline" aria-label={`Edit ${u.fullName}`}>Edit</Button>
+                  <Button onClick={() => setOpen({ kind: 'reset', user: u })} variant="secondary" aria-label={`Reset password for ${u.fullName}`}>Reset password</Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
       )}
 
       {open.kind === 'create' && <UserFormDialog onSaved={saved} onClose={close} />}

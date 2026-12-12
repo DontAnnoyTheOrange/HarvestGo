@@ -150,7 +150,7 @@ export function DocumentManager() {
 
       {load.status === 'ready' && load.data.total > 0 && (
         <>
-          <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
+          <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
             <table className="w-full min-w-[52rem] text-left text-sm">
               <caption className="sr-only">Documents and photos</caption>
               <thead className="bg-leaf-50">
@@ -193,6 +193,46 @@ export function DocumentManager() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="grid gap-3 xl:hidden">
+            {load.data.records.map((r) => {
+              const canEdit = isManager || r.uploadedBy === me.id;
+              const label = r.caption || r.originalName;
+              const actions = [
+                ...(canEdit && r.status === 'active' ? [{ label: 'Edit', icon: 'edit' as const, onSelect: () => setOpen({ kind: 'edit', record: r }) }] : []),
+                ...(canEdit && r.status === 'active' && r.kind === 'photo' ? [{ label: 'Replace photo', icon: 'replace' as const, onSelect: () => setOpen({ kind: 'replace', record: r }) }] : []),
+                ...(isManager && r.status === 'active' ? [{ label: 'Archive', icon: 'archive' as const, destructive: true, onSelect: () => setOpen({ kind: 'archive', record: r }) }] : []),
+                ...(isManager && r.status === 'archived' ? [{ label: 'Unarchive', icon: 'archive' as const, onSelect: () => void unarchive(r) }] : []),
+              ];
+              return (
+                <article key={r.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{label}</p>
+                      <p className="text-xs text-leaf-900/60">{DOCUMENT_KIND_LABELS[r.kind]}, {size(r.sizeBytes)}</p>
+                    </div>
+                    <p className="text-sm">{showDate(r.documentDate)}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="col-span-2"><dt className="text-xs text-leaf-900/60">File</dt><dd className="break-all">{r.originalName}</dd></div>
+                    {r.caption && <div><dt className="text-xs text-leaf-900/60">Caption</dt><dd className="break-words">{r.caption}</dd></div>}
+                    {r.activityTitle && <div><dt className="text-xs text-leaf-900/60">Linked activity</dt><dd className="break-words">{r.activityTitle}</dd></div>}
+                    <div>
+                      <dt className="text-xs text-leaf-900/60">Status</dt>
+                      <dd>{r.status === 'archived' ? <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span> : 'Active'}</dd>
+                    </div>
+                    <div><dt className="text-xs text-leaf-900/60">Uploaded by</dt><dd className="break-words">{r.uploadedByName}</dd></div>
+                  </dl>
+                  <div className="flex justify-end border-t border-leaf-100 pt-3">
+                    <DocumentRowActions
+                      label={label}
+                      directAction={() => setOpen({ kind: 'view', record: r })}
+                      actions={actions}
+                    />
+                  </div>
+                </article>
+              );
+            })}
           </div>
           <Pagination page={page} totalPages={totalPages} total={load.data.total} noun="file" onPage={setPage} />
         </>

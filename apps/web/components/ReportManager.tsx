@@ -343,7 +343,7 @@ export function ReportManager() {
 
       {load.status === 'ready' && load.data.total > 0 && (
         <>
-          <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
+          <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
             <table className="w-full min-w-[46rem] text-left text-sm">
               <caption className="sr-only">Report history</caption>
               <thead className="bg-leaf-50">
@@ -382,6 +382,37 @@ export function ReportManager() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="grid gap-3 xl:hidden">
+            {load.data.records.map((r) => {
+              const label = `Q${r.periodQuarter} ${r.periodYear} report made on ${when(r.generatedAt)}`;
+              return (
+                <article key={r.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="font-semibold">Q{r.periodQuarter} {r.periodYear}</p>
+                    <p className="text-sm">{when(r.generatedAt)}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div><dt className="text-xs text-leaf-900/60">Made by</dt><dd className="break-words">{r.generatedByName}</dd></div>
+                    <div>
+                      <dt className="text-xs text-leaf-900/60">Layout</dt>
+                      <dd className="break-words">{r.templateName}<span className="block text-xs text-leaf-900/60">Version {r.templateVersion}</span></dd>
+                    </div>
+                    <div><dt className="text-xs text-leaf-900/60">Photos</dt><dd>{r.photoCount}</dd></div>
+                    <div><dt className="text-xs text-leaf-900/60">PDF size</dt><dd>{size(r.sizeBytes)}</dd></div>
+                    <div>
+                      <dt className="text-xs text-leaf-900/60">Status</dt>
+                      <dd>{r.status === 'archived' ? <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span> : 'Active'}</dd>
+                    </div>
+                  </dl>
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-leaf-100 pt-3">
+                    <Button onClick={() => setOpen({ kind: 'download', record: r })} variant="primary" aria-label={`Download ${label}`}>Download</Button>
+                    {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${label}`}>Archive</Button>}
+                    {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${label}`}>Unarchive</Button>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
           <Pagination page={page} totalPages={totalPages} total={load.data.total} noun="report" onPage={setPage} />
         </>

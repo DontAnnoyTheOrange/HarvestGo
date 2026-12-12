@@ -130,7 +130,7 @@ export function ActivityManager() {
 
       {load.status === 'ready' && load.data.total > 0 && (
         <>
-          <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
+          <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
             <table className="w-full min-w-[52rem] text-left text-sm">
               <caption className="sr-only">Service activities</caption>
               <thead className="bg-leaf-50">
@@ -170,6 +170,48 @@ export function ActivityManager() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="grid gap-3 xl:hidden">
+            {load.data.records.map((r) => {
+              const canEdit = isManager || r.createdBy === me.id;
+              const present = r.attendance.filter((a) => a.male + a.female > 0).map((a) => a.participantTypeName);
+              return (
+                <article key={r.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{r.title}</p>
+                      <p className="text-xs text-leaf-900/60">{SERVICE_TYPE_LABELS[r.serviceType]}</p>
+                    </div>
+                    <p className="text-sm">{showDate(r.activityDate)}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-xs text-leaf-900/60">Participants</dt>
+                      <dd className="font-medium">{r.totals.male} male, {r.totals.female} female<span className="block text-xs font-normal">Total {r.totals.total}</span></dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-leaf-900/60">Status</dt>
+                      <dd>{r.status === 'archived' ? <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Archived</span> : 'Active'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-leaf-900/60">Recorded by</dt>
+                      <dd className="break-words">{r.createdByName}</dd>
+                    </div>
+                    {present.length > 0 && (
+                      <div>
+                        <dt className="text-xs text-leaf-900/60">Participant groups</dt>
+                        <dd className="break-words">{present.join(', ')}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-leaf-100 pt-3">
+                    {canEdit && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'edit', record: r })} variant="outline" aria-label={`Edit ${r.title}`}>Edit</Button>}
+                    {isManager && r.status === 'active' && <Button onClick={() => setOpen({ kind: 'archive', record: r })} variant="danger" aria-label={`Archive ${r.title}`}>Archive</Button>}
+                    {isManager && r.status === 'archived' && <Button onClick={() => void unarchive(r)} variant="secondary" aria-label={`Unarchive ${r.title}`}>Unarchive</Button>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
           <Pagination page={page} totalPages={totalPages} total={load.data.total} noun="activity" onPage={setPage} />
         </>

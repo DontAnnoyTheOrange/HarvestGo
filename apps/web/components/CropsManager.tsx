@@ -58,34 +58,58 @@ export function CropsManager() {
             No crops yet. Click <strong>Add crop</strong> to add the first one, for example Mushroom under Vegetables.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white">
-            <table className="w-full min-w-[32rem] text-left text-sm">
-              <caption className="sr-only">Crop list</caption>
-              <thead className="bg-leaf-50">
-                <tr>
-                  <th scope="col" className="p-3">Crop</th>
-                  <th scope="col" className="p-3">Category</th>
-                  <th scope="col" className="p-3">Status</th>
-                  <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              <div className="hidden overflow-x-auto rounded-xl border-2 border-leaf-100 bg-white xl:block">
+                <table className="w-full min-w-[32rem] text-left text-sm">
+                  <caption className="sr-only">Crop list</caption>
+                  <thead className="bg-leaf-50">
+                    <tr>
+                      <th scope="col" className="p-3">Crop</th>
+                      <th scope="col" className="p-3">Category</th>
+                      <th scope="col" className="p-3">Status</th>
+                      <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {crops.state.items.map((c) => (
+                      <tr key={c.id} className="border-t border-leaf-100">
+                        <td className="p-3 font-medium">{c.name}</td>
+                        <td className="p-3">
+                          <span aria-hidden="true" className="mr-2">{CATEGORY_ICONS[c.categoryName.toLocaleLowerCase()] ?? '🌱'}</span>
+                          {c.categoryName}
+                        </td>
+                        <td className="p-3"><span className={c.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>{c.isActive ? 'In use' : 'Switched off'}</span></td>
+                        <td className="p-3 text-right">
+                          <Button onClick={() => setOpen({ kind: 'edit', crop: c })} variant="outline" aria-label={`Edit ${c.name}`}>Edit</Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ul aria-label="Crop list" className="grid gap-3 xl:hidden">
                 {crops.state.items.map((c) => (
-                  <tr key={c.id} className="border-t border-leaf-100">
-                    <td className="p-3 font-medium">{c.name}</td>
-                    <td className="p-3">
-                      <span aria-hidden="true" className="mr-2">{CATEGORY_ICONS[c.categoryName.toLocaleLowerCase()] ?? '🌱'}</span>
-                      {c.categoryName}
-                    </td>
-                    <td className="p-3"><span className={c.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>{c.isActive ? 'In use' : 'Switched off'}</span></td>
-                    <td className="p-3 text-right">
+                  <li key={c.id} className="space-y-3 rounded-xl border-2 border-leaf-100 bg-white p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold">{c.name}</p>
+                        <p className="mt-1 flex items-center gap-2 text-sm text-leaf-900/70">
+                          <span aria-hidden="true">{CATEGORY_ICONS[c.categoryName.toLocaleLowerCase()] ?? '🌱'}</span>
+                          {c.categoryName}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-leaf-900/60">Status</p>
+                        <p className={c.isActive ? 'font-semibold text-leaf-700' : 'font-semibold text-red-700'}>{c.isActive ? 'In use' : 'Switched off'}</p>
+                      </div>
+                  </div>
+                    <div className="flex justify-end border-t border-leaf-100 pt-3">
                       <Button onClick={() => setOpen({ kind: 'edit', crop: c })} variant="outline" aria-label={`Edit ${c.name}`}>Edit</Button>
-                    </td>
-                  </tr>
+                  </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+          </>
         )
       )}
 
