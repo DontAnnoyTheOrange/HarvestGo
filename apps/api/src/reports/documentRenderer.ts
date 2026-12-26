@@ -311,7 +311,7 @@ body{font-family:Caladea,serif;font-size:10pt;color:#000}
 .v2-photo{margin:0;break-inside:avoid-page;max-width:100%}
 .v2-photo img{display:block;width:100%;max-width:100%;object-position:center;border:0.2mm solid #ccc}
 .v2-photo figcaption{font-size:8pt;text-align:center;overflow-wrap:anywhere}
-.v2-signature-image{display:block;width:40mm;height:auto;max-height:25mm;object-fit:contain;object-position:left center;margin:0 0 1mm}
+.v2-signature-image{display:block;width:auto;height:18mm;object-fit:contain;object-position:left center;margin:0 0 1mm 8mm}
 .v2-signature-name{font-weight:700}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media print{.v2-page:last-child{break-after:auto}}
@@ -364,7 +364,13 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
       const positioned: string[] = [];
       for (const element of group) {
         if (element.type === 'page_break') continue;
-        
+        const elementIndex = page.elements.indexOf(element);
+        const html = elementHtml(element, normalized, {
+          // A body logo on the signer's sheet would sit where the signature belongs. Header logos are CSS, not elements.
+          suppressLogo: element.type === 'logo' && hasSignerArea && group.some((other) =>
+            other.type === 'signature' || (other.type !== 'page_break' && isPreparedByLabel(other))),
+          signatureAfterLabel: elementIndex === preparedLabelIndex && signatureElementIndexes.length === 0,
+        });
         if (element.placement.mode === 'positioned') positioned.push(html);
         else regular.push(html);
       }

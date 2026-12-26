@@ -89,7 +89,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 .photos img{width:100%;object-fit:contain;border:1px solid #bbb}
 .sig{margin-top:16px;font-weight:bold}
 .sig .label{margin-bottom:4px}
-.sig .signature-img{display:block;width:1.25in;height:auto;object-fit:contain;object-position:left center;margin:0 0 2px}
+.sig .signature-img{display:block;width:auto;height:18mm;object-fit:contain;object-position:left center;margin:0 0 2px 8mm}
 .sig .blank{width:3.2in;border-bottom:1px solid #000;height:0.1in;margin-bottom:2px}
 `;
 

@@ -17,9 +17,6 @@ const reportPhoto = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAA
 // Opens a real Chrome, so it is OFF by default. To run it:  set RUN_PDF_TESTS=1  (Windows PowerShell: $env:RUN_PDF_TESTS=1)
 describe.skipIf(!process.env.RUN_PDF_TESTS)('real PDF (needs the Chrome that Puppeteer downloads)', () => {
   it('makes the five-page long-bond landscape report', async () => {
-<<<<<<< Updated upstream
-    const html = renderReportHtml({ config: OFFICIAL_TEMPLATE_CONFIG, data, year: 2025, quarter: 2, photos: [], logoDataUri: null, generatedOn: '2025-07-01', fontCss: embeddedFontCss() });
-=======
     const html = renderReportHtml({
       config: OFFICIAL_TEMPLATE_CONFIG,
       data,
@@ -30,9 +27,6 @@ describe.skipIf(!process.env.RUN_PDF_TESTS)('real PDF (needs the Chrome that Pup
       generatedOn: '2025-07-01',
       fontCss: embeddedFontCss(),
     });
-    for (const category of ['Farmers', 'Agricultural Students', 'LGU Officials', 'Private Organizations']) expect(html).toContain(category);
-    expect(html).toContain('<th class="num">25</th><th class="num">23</th><th class="num">48</th>');
->>>>>>> Stashed changes
     const renderer = new PdfRenderer();
     try {
       const pdf = await renderer.render({ html, ...pageDimensions(OFFICIAL_TEMPLATE_CONFIG.page), footerHtml: footerTemplate(OFFICIAL_TEMPLATE_CONFIG), margin: { ...PDF_MARGIN } });

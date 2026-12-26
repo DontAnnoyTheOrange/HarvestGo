@@ -306,7 +306,7 @@ describe('v2 document rendering', () => {
     expect(html.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI)).toBeLessThan(html.indexOf('RACHELL R. ANACAN'));
     expect(html.indexOf('RACHELL R. ANACAN')).toBeLessThan(html.indexOf('GENERAL MANAGER'));
     expect(html.indexOf('GENERAL MANAGER')).toBeLessThan(html.indexOf('Date: JULY 1, 2026'));
-    expect(html).toContain('.v2-signature-image{display:block;width:40mm;height:auto;max-height:25mm;object-fit:contain;object-position:left center;');
+    expect(html).toContain('.v2-signature-image{display:block;width:auto;height:18mm;object-fit:contain;object-position:left center;');
   });
 
   it('replaces body logos on standalone signer pages while keeping the header logo', () => {
