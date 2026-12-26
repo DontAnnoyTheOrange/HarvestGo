@@ -7,6 +7,9 @@ import type { NextConfig } from 'next';
 loadEnvConfig(path.resolve(__dirname, '../..'));
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: 'security',
+  },
   transpilePackages: ['@harvestgo/shared'],
   // Keep Express and friends as normal Node modules instead of bundling them.
   serverExternalPackages: ['express', 'helmet', 'cookie-parser', 'express-rate-limit', 'dotenv'],

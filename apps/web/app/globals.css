@@ -288,7 +288,7 @@ body:has(.login-page) {
   border-color: #e87979;
 }
 
-.login-form__input--password {
+.login-form__input--with-toggle {
   padding-right: 58px;
 }
 
@@ -314,15 +314,15 @@ body:has(.login-page) {
   height: 20px;
 }
 
-.login-form__visibility svg {
+.login-form__password-toggle svg {
   width: 20px;
   height: 20px;
-  transform: translateY(-7px);
 }
 
-.login-form__visibility {
+.login-form__password-toggle {
   position: absolute;
-  inset: 10px 0 0 auto;
+  top: 3px;
+  right: 0;
   display: flex;
   width: 52px;
   height: 62px;
@@ -335,11 +335,11 @@ body:has(.login-page) {
   cursor: pointer;
 }
 
-.login-form__visibility:hover {
+.login-form__password-toggle:hover {
   color: #f5f7f5;
 }
 
-.login-form__visibility:focus-visible {
+.login-form__password-toggle:focus-visible {
   outline: 2px solid #39a974;
   outline-offset: -4px;
 }
