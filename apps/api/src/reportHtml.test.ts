@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_TEMPLATE_CONFIG, type ReportData, type ReportTemplateConfig } from '@harvestgo/shared';
+import {
+  DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI,
+  RACHELL_R_ANACAN_SIGNATURE_DATA_URI,
+} from './reports/reportAssets.js';
 import { esc, footerTemplate, longDate, pageDimensions, peso, renderReportHtml } from './reports/reportHtml.js';
 
 const data: ReportData = {
@@ -53,7 +57,36 @@ describe('numbers and dates are shown like the official sample', () => {
     const html = make();
     expect(html).toContain('For the period April 1, 2025 to June 30, 2025');
     expect(html).toContain('Date: JULY 1, 2025');
+    expect(html).toContain('RACHELL R. ANACAN');
     expect(html).toContain('GENERAL MANAGER');
+  });
+  it('repeats the embedded logo on every page and places the signature above the signer on the last page', () => {
+    const logo = 'data:image/png;base64,aGVsbG8=';
+    const html = make({ logoDataUri: logo, photos: [jpegUri] });
+    const pages = html.split('<div class="page">').slice(1);
+
+    expect(pages).toHaveLength(5);
+    expect(pages.every((page) => page.includes(`<img src="${logo}" alt="">`))).toBe(true);
+    expect(pages.slice(0, 4).some((page) => page.includes(RACHELL_R_ANACAN_SIGNATURE_DATA_URI))).toBe(false);
+    const lastPage = pages[4];
+    if (!lastPage) throw new Error('The fifth report page was not rendered.');
+    expect(lastPage.indexOf('G. PHOTO DOCUMENTATION')).toBeLessThan(lastPage.indexOf('Prepared and submitted by:'));
+    expect(lastPage).toContain(`<img class="signature-img" src="${RACHELL_R_ANACAN_SIGNATURE_DATA_URI}" alt="Rachell R. Anacan signature">`);
+    expect(lastPage.indexOf('Prepared and submitted by:')).toBeLessThan(lastPage.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI));
+    expect(lastPage.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI)).toBeLessThan(lastPage.indexOf('RACHELL R. ANACAN'));
+    expect(lastPage.indexOf('RACHELL R. ANACAN')).toBeLessThan(lastPage.indexOf('GENERAL MANAGER'));
+    expect(lastPage.indexOf('GENERAL MANAGER')).toBeLessThan(lastPage.indexOf('Date: JULY 1, 2025'));
+  });
+  it('uses the distinct official DA logo and Rachell Anacan signature assets for their respective roles', () => {
+    expect(DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI).not.toBe(RACHELL_R_ANACAN_SIGNATURE_DATA_URI);
+    const pages = make({
+      logoDataUri: DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI,
+    }).split('<div class="page">').slice(1);
+
+    expect(pages).toHaveLength(5);
+    expect(pages.every((page) => page.includes(`<img src="${DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI}" alt="">`))).toBe(true);
+    expect(pages.slice(0, 4).some((page) => page.includes(RACHELL_R_ANACAN_SIGNATURE_DATA_URI))).toBe(false);
+    expect(pages[4]).toContain(`<img class="signature-img" src="${RACHELL_R_ANACAN_SIGNATURE_DATA_URI}" alt="Rachell R. Anacan signature">`);
   });
 });
 
@@ -71,13 +104,14 @@ describe('layout', () => {
     expect(html).not.toContain('A. PRODUCTION DATA');
     expect(html).not.toContain('Prepared and submitted by');
   });
-  it('supports a blank signature date and a typed name', () => {
+  it('supports a blank signature date while keeping the official signer name', () => {
     const c = structuredClone(OFFICIAL_TEMPLATE_CONFIG);
     c.signature.dateMode = 'blank';
     c.signature.name = 'JUAN DELA CRUZ';
     const html = make({}, c);
     expect(html).toContain('__________________');
-    expect(html).toContain('JUAN DELA CRUZ');
+    expect(html).toContain('RACHELL R. ANACAN');
+    expect(html).not.toContain('JUAN DELA CRUZ');
   });
   it('shows an empty issues table when there are none', () => {
     expect(make({ data: { ...data, issues: [] } })).toContain('height:0.5in');

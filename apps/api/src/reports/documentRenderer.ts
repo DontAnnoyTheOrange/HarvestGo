@@ -5,6 +5,7 @@ import {
   type ReportTemplateVersion,
 } from '@harvestgo/shared';
 import { HttpError } from '../utils/errors.js';
+import { RACHELL_R_ANACAN_SIGNATURE_DATA_URI } from './reportAssets.js';
 import { esc, longDate, peso } from './reportHtml.js';
 
 export interface DocumentPhoto {
@@ -187,7 +188,23 @@ function photoFigure(
   return `<figure class="v2-photo" style="${width}margin:${margin}"><img src="${uri}" alt="" style="height:${heightMm}mm;object-fit:${fit}">${showCaption && photo.caption ? `<figcaption>${esc(photo.caption)}</figcaption>` : ''}<span class="sr-only">Photo ${index + 1}</span></figure>`;
 }
 
-function elementHtml(element: ReportTemplateDocument['pages'][number]['elements'][number], input: DocumentRenderInput): string {
+function signatureImageHtml(): string {
+  const signature = inlineDataImage(RACHELL_R_ANACAN_SIGNATURE_DATA_URI);
+  return signature ? `<img class="v2-signature-image" src="${signature}" alt="Rachell R. Anacan signature">` : '';
+}
+
+function isPreparedByLabel(element: ReportTemplateDocument['pages'][number]['elements'][number]): boolean {
+  const label = element.type === 'dynamic_field'
+    ? element.prefix
+    : 'text' in element ? element.text : '';
+  return /prepared\s+and\s+submitted\s+by\s*:/i.test(label);
+}
+
+function elementHtml(
+  element: ReportTemplateDocument['pages'][number]['elements'][number],
+  input: DocumentRenderInput,
+  options: { suppressLogo?: boolean; signatureAfterLabel?: boolean } = {},
+): string {
   if (!element.visible) return '';
   if (element.type === 'page_break') return '<div class="v2-page-break" aria-hidden="true"></div>';
 
@@ -213,9 +230,9 @@ function elementHtml(element: ReportTemplateDocument['pages'][number]['elements'
     case 'section_heading':
     case 'paragraph':
     case 'static_label':
-      return `<div ${attrs}>${esc(element.text)}</div>`;
+      return `<div ${attrs}>${esc(element.text)}${options.signatureAfterLabel ? signatureImageHtml() : ''}</div>`;
     case 'dynamic_field':
-      return `<div ${attrs}>${esc(`${element.prefix}${dynamicValue(input, element.binding)}${element.suffix}`)}</div>`;
+      return `<div ${attrs}>${esc(`${element.prefix}${dynamicValue(input, element.binding)}${element.suffix}`)}${options.signatureAfterLabel ? signatureImageHtml() : ''}</div>`;
     case 'table':
       return `<div ${attrs}>${tableHtml(element, input.data)}</div>`;
     case 'photo_group': {
@@ -227,13 +244,15 @@ function elementHtml(element: ReportTemplateDocument['pages'][number]['elements'
     case 'photo':
       return `<div ${attrs}>${photoFigure(input.photos[element.index] ?? { dataUri: '', caption: null }, element.index, element.imageHeightMm, element.fit, element.showCaption, element.widthPercent, element.alignment)}</div>`;
     case 'logo': {
+      if (options.suppressLogo) return '';
       const logo = inlineDataImage(input.logoDataUri);
       return logo ? `<div ${attrs}><img src="${logo}" alt="" style="width:${element.widthPercent}%;height:${element.imageHeightMm}mm;object-fit:${element.fit}"></div>` : `<div ${attrs}></div>`;
     }
     case 'signature': {
       const name = element.name;
       const date = element.dateMode === 'report_date' ? longDate(input.generatedOn).toUpperCase() : '__________________';
-      return `<div ${attrs}><div>${esc(element.preparedByLabel)}</div><div class="v2-signature-line">${name ? esc(name) : '&nbsp;'}</div><div>${esc(element.position)}</div><div>${esc(element.dateLabel)} ${esc(date)}</div></div>`;
+      const signature = SAFE_IMAGE.test(RACHELL_R_ANACAN_SIGNATURE_DATA_URI) ? signatureImageHtml() : '';
+      return `<div ${attrs}><div>${esc(element.preparedByLabel)}</div>${signature}<div class="v2-signature-name">${name ? esc(name) : '&nbsp;'}</div><div>${esc(element.position)}</div><div>${esc(element.dateLabel)} ${esc(date)}</div></div>`;
     }
     case 'divider':
       return `<hr ${attrs}>`;
@@ -292,7 +311,8 @@ body{font-family:Caladea,serif;font-size:10pt;color:#000}
 .v2-photo{margin:0;break-inside:avoid-page;max-width:100%}
 .v2-photo img{display:block;width:100%;max-width:100%;object-position:center;border:0.2mm solid #ccc}
 .v2-photo figcaption{font-size:8pt;text-align:center;overflow-wrap:anywhere}
-.v2-signature-line{min-width:60mm;min-height:8mm;margin-top:8mm;border-bottom:0.2mm solid #000}
+.v2-signature-image{display:block;width:40mm;height:auto;max-height:25mm;object-fit:contain;object-position:left center;margin:0 0 1mm}
+.v2-signature-name{font-weight:700}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media print{.v2-page:last-child{break-after:auto}}
 ${pageNumberStyles}
@@ -324,6 +344,11 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
   const normalized = { ...input, document: parsed.data };
   const warnings = warningsFor(parsed.data);
   const pages = parsed.data.pages.flatMap((page) => {
+    const signatureElementIndexes = page.elements.flatMap((element, index) =>
+      element.visible && element.type === 'signature' ? [index] : []);
+    const preparedLabelIndex = page.elements.findIndex((element) =>
+      element.visible && element.type !== 'signature' && isPreparedByLabel(element));
+    const hasSignerArea = signatureElementIndexes.length > 0 || preparedLabelIndex >= 0;
     const groups: typeof page.elements[] = [[]];
     for (const element of page.elements) {
       if (!element.visible) continue;
@@ -339,7 +364,18 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
       const positioned: string[] = [];
       for (const element of group) {
         if (element.type === 'page_break') continue;
+<<<<<<< Updated upstream
         const html = elementHtml(element, normalized);
+=======
+        if (element.type === 'table' && element.binding === 'report.participantTypes' && !completeParticipantTable) continue;
+        const elementIndex = page.elements.indexOf(element);
+        const signatureLogo = element.type === 'logo' && hasSignerArea;
+        const signatureAfterLabel = elementIndex === preparedLabelIndex && signatureElementIndexes.length === 0;
+        const html = elementHtml(element, normalized, {
+          suppressLogo: signatureLogo,
+          signatureAfterLabel,
+        });
+>>>>>>> Stashed changes
         if (element.placement.mode === 'positioned') positioned.push(html);
         else regular.push(html);
       }

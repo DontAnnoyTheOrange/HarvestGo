@@ -15,6 +15,7 @@ import { oneOf, profileEmbed } from '../utils/embeds.js';
 import { HttpError, ServiceUnavailableError } from '../utils/errors.js';
 import { setRecordArchived } from '../utils/archive.js';
 import { embeddedFontCss } from '../reports/fonts.js';
+import { DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI } from '../reports/reportAssets.js';
 import { pdfRenderer } from '../reports/pdfRenderer.js';
 import { PDF_MARGIN, footerTemplate, pageDimensions, renderReportHtml } from '../reports/reportHtml.js';
 import { isDocumentTemplate, renderReportDocumentHtml, type DocumentPhoto } from '../reports/documentRenderer.js';
@@ -146,9 +147,12 @@ async function renderDocumentPdf(
   const photos = maxPhotos > 0 ? await loadPhotos(actor, input.photoIds, maxPhotos) : [];
   const logoElement = document.pages.some((page) =>
     page.header.showLogo || page.footer.showLogo || page.elements.some((element) => element.visible && element.type === 'logo'));
-  const logoDataUri = logoElement ? await loadLogo(actor, document.logoPath) : null;
+  const departmentOfAgricultureLogo = logoElement
+    ? (await loadLogo(actor, document.logoPath)) ?? DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI
+    : null;
   const rendered = renderReportDocumentHtml({
-    document, data, year: input.year, quarter: input.quarter, photos, logoDataUri,
+    document, data, year: input.year, quarter: input.quarter, photos,
+    logoDataUri: departmentOfAgricultureLogo,
     generatedOn: manilaToday(), fontCss: embeddedFontCss(), preparedByName: actor.fullName,
   });
   const firstPage = document.pages[0]!;
@@ -207,10 +211,11 @@ export async function generateReport(actor: AuthContext, input: GenerateReportIn
     const config = template.config;
     const photos = config.photos.enabled ? await loadPhotos(actor, input.photoIds, config.photos.maxPhotos) : [];
     generatedPhotoCount = photos.length;
-    const logoDataUri = await loadLogo(actor, config.header.logoPath);
+    const departmentOfAgricultureLogo = (await loadLogo(actor, config.header.logoPath))
+      ?? DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI;
     const html = renderReportHtml({
-      config, data, year: input.year, quarter: input.quarter, photos: photos.map((photo) => photo.dataUri), logoDataUri,
-      generatedOn, fontCss: embeddedFontCss(),
+      config, data, year: input.year, quarter: input.quarter, photos: photos.map((photo) => photo.dataUri),
+      logoDataUri: departmentOfAgricultureLogo, generatedOn, fontCss: embeddedFontCss(),
     });
     pdf = await pdfRenderer.render({
       html, ...pageDimensions(config.page), footerHtml: footerTemplate(config), margin: { ...PDF_MARGIN },

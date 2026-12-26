@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { reportTemplateDocumentSchema, type ReportData, type ReportTemplateDocument } from '@harvestgo/shared';
+import {
+  DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI,
+  RACHELL_R_ANACAN_SIGNATURE_DATA_URI,
+} from './reportAssets.js';
 import { renderReportDocumentHtml } from './documentRenderer.js';
 
 const data: ReportData = {
@@ -185,6 +189,174 @@ describe('v2 document rendering', () => {
     const unsafe = render(undefined, { photos: [{ dataUri: 'https://example.test/photo.jpg', caption: '<img>' }] }).html;
     expect(unsafe).not.toContain('example.test');
     expect(unsafe).not.toContain('<figcaption><img>');
+  });
+
+  it('uses the signature asset in signer blocks without reusing an adjacent DA logo element', () => {
+    const document = documentFixture();
+    const page = document.pages[1]!;
+    page.header = { enabled: true, lines: ['Department of Agriculture'], alignment: 'center', showLogo: true, showPageNumber: false };
+    page.elements = [
+      {
+        id: 'signature-logo',
+        layerName: '',
+        visible: true,
+        locked: false,
+        breakBefore: 'auto',
+        keepTogether: false,
+        keepWithNext: false,
+        spacingBeforeMm: 0,
+        spacingAfterMm: 0,
+        type: 'logo',
+        widthPercent: 25,
+        imageHeightMm: 20,
+        fit: 'contain',
+        alignment: 'left',
+        placement: { mode: 'flow', column: 0, columnSpan: 1 },
+      },
+      {
+        id: 'pre-signature-copy-1',
+        layerName: '',
+        visible: true,
+        locked: false,
+        breakBefore: 'auto',
+        keepTogether: false,
+        keepWithNext: false,
+        spacingBeforeMm: 0,
+        spacingAfterMm: 0,
+        type: 'static_label',
+        text: 'Photo documentation',
+        placement: { mode: 'flow', column: 0, columnSpan: 1 },
+        fontFamily: 'serif',
+        fontSizePt: 10,
+        bold: false,
+        alignment: 'left',
+        color: '#000000',
+      },
+      {
+        id: 'pre-signature-copy-2',
+        layerName: '',
+        visible: true,
+        locked: false,
+        breakBefore: 'auto',
+        keepTogether: false,
+        keepWithNext: false,
+        spacingBeforeMm: 0,
+        spacingAfterMm: 0,
+        type: 'static_label',
+        text: 'Activity photos',
+        placement: { mode: 'flow', column: 0, columnSpan: 1 },
+        fontFamily: 'serif',
+        fontSizePt: 10,
+        bold: false,
+        alignment: 'left',
+        color: '#000000',
+      },
+      {
+        id: 'pre-signature-copy-3',
+        layerName: '',
+        visible: true,
+        locked: false,
+        breakBefore: 'auto',
+        keepTogether: false,
+        keepWithNext: false,
+        spacingBeforeMm: 0,
+        spacingAfterMm: 0,
+        type: 'static_label',
+        text: 'Quarterly accomplishments',
+        placement: { mode: 'flow', column: 0, columnSpan: 1 },
+        fontFamily: 'serif',
+        fontSizePt: 10,
+        bold: false,
+        alignment: 'left',
+        color: '#000000',
+      },
+      {
+        id: 'signature-block',
+        layerName: '',
+        visible: true,
+        locked: false,
+        breakBefore: 'auto',
+        keepTogether: false,
+        keepWithNext: false,
+        spacingBeforeMm: 0,
+        spacingAfterMm: 0,
+        type: 'signature',
+        preparedByLabel: 'Prepared and submitted by:',
+        name: 'RACHELL R. ANACAN',
+        position: 'GENERAL MANAGER',
+        dateLabel: 'Date:',
+        dateMode: 'report_date',
+        placement: { mode: 'flow', column: 0, columnSpan: 1 },
+        fontFamily: 'serif',
+        fontSizePt: 10,
+        bold: true,
+        alignment: 'left',
+        color: '#000000',
+      },
+    ];
+    const departmentOfAgricultureLogo = DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI;
+    const { html } = render(document, {
+      logoDataUri: departmentOfAgricultureLogo,
+    });
+
+    expect(html).toContain(`url("${departmentOfAgricultureLogo}")`);
+    expect(html).not.toContain(`<img src="${departmentOfAgricultureLogo}"`);
+    expect(html).toContain(`<img class="v2-signature-image" src="${RACHELL_R_ANACAN_SIGNATURE_DATA_URI}" alt="Rachell R. Anacan signature">`);
+    expect(html.indexOf('Prepared and submitted by:')).toBeLessThan(html.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI));
+    expect(html.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI)).toBeLessThan(html.indexOf('RACHELL R. ANACAN'));
+    expect(html.indexOf('RACHELL R. ANACAN')).toBeLessThan(html.indexOf('GENERAL MANAGER'));
+    expect(html.indexOf('GENERAL MANAGER')).toBeLessThan(html.indexOf('Date: JULY 1, 2026'));
+    expect(html).toContain('.v2-signature-image{display:block;width:40mm;height:auto;max-height:25mm;object-fit:contain;object-position:left center;');
+  });
+
+  it('replaces body logos on standalone signer pages while keeping the header logo', () => {
+    const document = documentFixture();
+    const page = document.pages[1]!;
+    page.header = { enabled: true, lines: ['Department of Agriculture'], alignment: 'center', showLogo: true, showPageNumber: false };
+    const base = {
+      layerName: '',
+      visible: true,
+      locked: false,
+      breakBefore: 'auto' as const,
+      keepTogether: false,
+      keepWithNext: false,
+      spacingBeforeMm: 0,
+      spacingAfterMm: 0,
+      placement: { mode: 'flow' as const, column: 0, columnSpan: 1 },
+      fontFamily: 'serif' as const,
+      fontSizePt: 10,
+      bold: true,
+      alignment: 'left' as const,
+      color: '#000000',
+    };
+    page.elements = [
+      {
+        ...base,
+        id: 'signature-logo',
+        type: 'logo',
+        widthPercent: 25,
+        imageHeightMm: 20,
+        fit: 'contain',
+        alignment: 'left',
+      },
+      { ...base, id: 'photo-caption-1', type: 'paragraph', text: 'Photo documentation' },
+      { ...base, id: 'photo-caption-2', type: 'paragraph', text: 'Activity photographs' },
+      { ...base, id: 'photo-caption-3', type: 'paragraph', text: 'Quarterly accomplishments' },
+      { ...base, id: 'prepared-label', type: 'static_label', text: 'Prepared and submitted by:' },
+      { ...base, id: 'signer-name', type: 'static_label', text: 'RACHELL R. ANACAN' },
+      { ...base, id: 'signer-position', type: 'static_label', text: 'GENERAL MANAGER' },
+      { ...base, id: 'signer-date', type: 'static_label', text: 'Date: DECEMBER 18, 2026' },
+    ];
+    const { html } = render(document, {
+      logoDataUri: DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI,
+    });
+
+    expect(html).toContain(`url("${DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI}")`);
+    expect(html).not.toContain(`<img src="${DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI}"`);
+    expect(html).toContain(`<img class="v2-signature-image" src="${RACHELL_R_ANACAN_SIGNATURE_DATA_URI}" alt="Rachell R. Anacan signature">`);
+    expect(html.indexOf('Prepared and submitted by:')).toBeLessThan(html.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI));
+    expect(html.indexOf(RACHELL_R_ANACAN_SIGNATURE_DATA_URI)).toBeLessThan(html.indexOf('RACHELL R. ANACAN'));
+    expect(html.indexOf('RACHELL R. ANACAN')).toBeLessThan(html.indexOf('GENERAL MANAGER'));
   });
 
   it('keeps element visibility and layer names in the document and excludes hidden items from PDF output', () => {

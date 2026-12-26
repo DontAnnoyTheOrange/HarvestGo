@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OFFICIAL_TEMPLATE_CONFIG, OFFICIAL_TEMPLATE_NAME, reportTemplateDocumentSchema } from '@harvestgo/shared';
+import {
+  DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI,
+  RACHELL_R_ANACAN_SIGNATURE_DATA_URI,
+} from './reports/reportAssets.js';
 
 const renderer = vi.hoisted(() => ({ render: vi.fn(), renderWithDiagnostics: vi.fn() }));
 vi.mock('./reports/pdfRenderer.js', () => ({ pdfRenderer: renderer }));
@@ -85,6 +89,10 @@ describe('generateReport', () => {
     expect(job.width).toBe('13in');
     expect(job.height).toBe('8.5in');
     expect(job.html).toContain('KABUTIHAN INCORPORATED (KABUTIHAN FARM)');
+    expect(job.html).toContain('RACHELL R. ANACAN');
+    expect(job.html).toContain('alt="Rachell R. Anacan signature"');
+    expect(job.html).toContain('alt="">');
+    expect(job.html.match(/<img src="data:image\/png;base64,/g)).toHaveLength(5);
     expect(job.footerHtml).toContain('ATI-QF/PAD-119');
 
     expect(db.bucket).toHaveBeenCalledWith('harvestgo-reports');
@@ -275,12 +283,14 @@ describe('generateReport', () => {
     expect(rec.photoCount).toBe(0);
   });
 
-  it('carries on without the logo if the logo file cannot be read', async () => {
+  it('uses the bundled DA logo if a configured logo cannot be read', async () => {
     const cfg = structuredClone(OFFICIAL_TEMPLATE_CONFIG);
     cfg.header.logoPath = 'logo.png';
     const db = fakeDb([{ data: { ...templateRow, config: cfg }, error: null }, { data: savedRow, error: null }], { download: { data: null, error: { message: 'missing' } } });
     await expect(generateReport(actor('general_manager', 'gm', db), input)).resolves.toBeDefined();
-    expect(renderer.render.mock.calls[0]![0].html).not.toContain('<img src="data:image');
+    const html = renderer.render.mock.calls[0]![0].html as string;
+    expect(html.split(`<img src="${DEPARTMENT_OF_AGRICULTURE_LOGO_DATA_URI}" alt="">`)).toHaveLength(6);
+    expect(html).toContain(`<img class="signature-img" src="${RACHELL_R_ANACAN_SIGNATURE_DATA_URI}" alt="Rachell R. Anacan signature">`);
   });
 });
 

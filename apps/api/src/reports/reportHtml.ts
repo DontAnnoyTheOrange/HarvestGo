@@ -1,4 +1,5 @@
 import type { ReportData, ReportTemplateConfig, ServiceType } from '@harvestgo/shared';
+import { RACHELL_R_ANACAN_SIGNATURE_DATA_URI } from './reportAssets.js';
 
 /** Makes any text safe to place inside a web page: <script> becomes harmless visible text. */
 export function esc(value: string): string {
@@ -65,7 +66,8 @@ body{font-family:'Cambria','Caladea','Times New Roman','Tinos',serif;font-size:1
 .page{break-after:page}
 .page:last-child{break-after:auto}
 .hdr{display:flex;align-items:center;justify-content:center;gap:14px;text-align:center;line-height:1.2;margin-bottom:12px}
-.hdr img{height:0.75in;width:auto}
+.hdr img{height:0.75in;width:auto;flex:0 0 auto}
+.hdr .lines{flex:0 1 auto}
 .hdr .lines div:nth-child(n+3):nth-child(-n+4){font-weight:bold}
 .title{text-align:center;font-weight:bold;text-decoration:underline;margin:20px 0 6px}
 .period{text-align:center;font-size:9.5pt;margin:0 0 14px}
@@ -86,7 +88,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 .photos{display:grid;gap:8px;margin-top:6px}
 .photos img{width:100%;object-fit:contain;border:1px solid #bbb}
 .sig{margin-top:16px;font-weight:bold}
-.sig .label{margin-bottom:26px}
+.sig .label{margin-bottom:4px}
+.sig .signature-img{display:block;width:1.25in;height:auto;object-fit:contain;object-position:left center;margin:0 0 2px}
 .sig .blank{width:3.2in;border-bottom:1px solid #000;height:0.1in;margin-bottom:2px}
 `;
 
@@ -173,10 +176,13 @@ function photosBlock(c: ReportTemplateConfig, photos: string[]): string {
 function signatureBlock(c: ReportTemplateConfig, generatedOn: string): string {
   const s = c.signature;
   const date = s.dateMode === 'report_date' ? longDate(generatedOn).toUpperCase() : '__________________';
+  const signature = SAFE_IMAGE.test(RACHELL_R_ANACAN_SIGNATURE_DATA_URI)
+    ? `<img class="signature-img" src="${RACHELL_R_ANACAN_SIGNATURE_DATA_URI}" alt="Rachell R. Anacan signature">`
+    : '';
   return (
     `<div class="sig"><div class="label">${esc(s.preparedByLabel)}</div>` +
-    (s.name ? `<div>${esc(s.name)}</div>` : '<div class="blank"></div>') +
-    `<div>${esc(s.position)}</div><div>${esc(s.dateLabel)} ${esc(date)}</div></div>`
+    `${signature}<div>RACHELL R. ANACAN</div>` +
+    `<div>GENERAL MANAGER</div><div>${esc(s.dateLabel)} ${esc(date)}</div></div>`
   );
 }
 

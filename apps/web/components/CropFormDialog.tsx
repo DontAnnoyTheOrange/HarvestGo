@@ -9,6 +9,8 @@ import {
 import { ApiRequestError, apiFetch } from '@/lib/api';
 import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
 
+const CATEGORY_DISPLAY_ORDER = ['Rice', 'Vegetables', 'Fruits', 'Poultry', 'Livestock', 'Root Crops', 'Others'];
+
 export function CropFormDialog({
   crop, categories, onSaved, onClose,
 }: {
@@ -17,8 +19,14 @@ export function CropFormDialog({
   onSaved: (message: string) => void;
   onClose: () => void;
 }) {
+  const orderedCategories = [...categories].sort((a, b) => {
+    const aOrder = CATEGORY_DISPLAY_ORDER.indexOf(a.name);
+    const bOrder = CATEGORY_DISPLAY_ORDER.indexOf(b.name);
+    return (aOrder < 0 ? CATEGORY_DISPLAY_ORDER.length : aOrder)
+      - (bOrder < 0 ? CATEGORY_DISPLAY_ORDER.length : bOrder);
+  });
   const editing = !!crop;
-  const [categoryId, setCategoryId] = useState<number>(crop?.categoryId ?? categories[0]?.id ?? 0);
+  const [categoryId, setCategoryId] = useState<number>(crop?.categoryId ?? orderedCategories[0]?.id ?? 0);
   const [name, setName] = useState(crop?.name ?? '');
   const [isActive, setIsActive] = useState(crop?.isActive ?? true);
   const [confirmCategory, setConfirmCategory] = useState(false);
@@ -86,7 +94,7 @@ export function CropFormDialog({
             aria-invalid={!!errors.categoryId}
             aria-describedby={errors.categoryId ? 'category-error' : undefined}
           >
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {orderedCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           {editing && <p className="mt-1 text-xs text-leaf-900/60">The category cannot be changed, so past reports stay correct.</p>}
           {isUnlistedCrop && selectedCategory && (

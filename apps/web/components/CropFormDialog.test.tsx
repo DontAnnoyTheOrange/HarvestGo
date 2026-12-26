@@ -33,16 +33,21 @@ beforeEach(() => {
   mocks.apiFetch.mockReset();
 });
 
-async function renderDialog() {
+async function renderDialog(crop?: { id: string; name: string; isActive: boolean; categoryId: number; categoryName: string }) {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   await act(async () => root.render(
     <CropFormDialog
+      crop={crop}
       categories={[
         { id: 1, name: 'Rice' },
         { id: 2, name: 'Vegetables' },
         { id: 3, name: 'Fruits' },
+        { id: 4, name: 'Poultry' },
+        { id: 5, name: 'Livestock' },
+        { id: 6, name: 'Others' },
+        { id: 7, name: 'Root Crops' },
       ]}
       onSaved={vi.fn()}
       onClose={vi.fn()}
@@ -58,6 +63,23 @@ async function renderDialog() {
 }
 
 describe('CropFormDialog', () => {
+  it('orders categories consistently in Add and Edit forms without changing their IDs', async () => {
+    const expectedNames = ['Rice', 'Vegetables', 'Fruits', 'Poultry', 'Livestock', 'Root Crops', 'Others'];
+    const expectedIds = ['1', '2', '3', '4', '5', '7', '6'];
+    for (const crop of [undefined, { id: 'crop-1', name: 'Ube', isActive: true, categoryId: 7, categoryName: 'Root Crops' }]) {
+      const view = await renderDialog(crop);
+      try {
+        const category = view.container.querySelector<HTMLSelectElement>('#category');
+        if (!category) throw new Error(`Crop category field was not rendered: ${view.container.innerHTML}`);
+        expect(Array.from(category.options, (option) => option.textContent)).toEqual(expectedNames);
+        expect(Array.from(category.options, (option) => option.value)).toEqual(expectedIds);
+        expect(category.value).toBe(crop?.categoryId === undefined ? '1' : String(crop.categoryId));
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   it('associates server category errors with the category control', async () => {
     mocks.apiFetch.mockRejectedValue(new ApiRequestError(
       400,
