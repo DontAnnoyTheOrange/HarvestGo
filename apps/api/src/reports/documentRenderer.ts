@@ -364,18 +364,7 @@ export function renderReportDocumentHtml(input: DocumentRenderInput): DocumentHt
       const positioned: string[] = [];
       for (const element of group) {
         if (element.type === 'page_break') continue;
-<<<<<<< Updated upstream
-        const html = elementHtml(element, normalized);
-=======
-        if (element.type === 'table' && element.binding === 'report.participantTypes' && !completeParticipantTable) continue;
-        const elementIndex = page.elements.indexOf(element);
-        const signatureLogo = element.type === 'logo' && hasSignerArea;
-        const signatureAfterLabel = elementIndex === preparedLabelIndex && signatureElementIndexes.length === 0;
-        const html = elementHtml(element, normalized, {
-          suppressLogo: signatureLogo,
-          signatureAfterLabel,
-        });
->>>>>>> Stashed changes
+        
         if (element.placement.mode === 'positioned') positioned.push(html);
         else regular.push(html);
       }
