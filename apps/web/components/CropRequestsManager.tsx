@@ -12,7 +12,7 @@ import { useApi } from '@/lib/useApi';
 import { useCrops } from '@/lib/useCrops';
 import { inventoryErrorMessage } from '@/lib/inventoryError';
 import { useCurrentUser } from './AppShell';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { destructiveButton, Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
 
 const labels: Record<CropRequestStatus, string> = {
   pending: 'Pending',
@@ -157,13 +157,13 @@ export function CropRequestsManager() {
       {requests.state.status === 'error' && (
         <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
           Could not load crop requests. Check your connection, then retry.
-          <button onClick={requests.reload} className="ml-2 underline">Try again</button>
+          <button onClick={requests.reload} className={`${secondaryButton} ml-2`}>Try again</button>
         </div>
       )}
       {stock.state.status === 'error' && (
         <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
           Could not load available crop stock. Ask the General Manager to verify that migration 0009 is installed, then retry.
-          <button onClick={stock.reload} className="ml-2 underline">Try again</button>
+          <button onClick={stock.reload} className={`${secondaryButton} ml-2`}>Try again</button>
         </div>
       )}
       {requests.state.status === 'ready' && records.length === 0 && (
@@ -195,7 +195,7 @@ export function CropRequestsManager() {
                   return <p className="text-sm text-slate-600">Available now: <strong>{Math.max(0, available).toLocaleString('en-PH', { maximumFractionDigits: 3 })} {record.unit}</strong></p>;
                 })()}
                 <div className="ml-auto flex gap-2">
-                  <button onClick={() => void review(record, 'rejected')} disabled={busyId !== null} className={secondaryButton}>Reject</button>
+                  <button onClick={() => void review(record, 'rejected')} disabled={busyId !== null} className={destructiveButton}>Reject</button>
                   <button onClick={() => void review(record, 'approved')} disabled={busyId !== null} className={primaryButton}>{busyId === record.id ? 'Reviewing...' : 'Approve'}</button>
                 </div>
               </div>

@@ -32,7 +32,7 @@ export function ConfirmDialog({
     <Dialog title={title} onClose={onClose}>
       {error && <p role="alert" className="mb-3 rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900">{error}</p>}
       <p className="text-leaf-900/90">{message}</p>
-      <div className="mt-6 flex justify-end gap-3">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
         <button
           type="button"

@@ -21,6 +21,7 @@ vi.mock('./Dialog', () => ({
   inputClass: '',
   primaryButton: '',
   secondaryButton: '',
+  destructiveButton: '',
 }));
 
 import { DocumentTemplateEditor } from './DocumentTemplateEditor';

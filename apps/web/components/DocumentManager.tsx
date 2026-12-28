@@ -160,7 +160,7 @@ export function DocumentManager() {
                   <th scope="col" className="p-3">Linked activity</th>
                   <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3">Uploaded by</th>
-                  <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
+                  <th scope="col" className="p-3">Actions</th>
                 </tr>
               </thead>
               <tbody>

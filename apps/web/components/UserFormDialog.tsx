@@ -138,7 +138,7 @@ export function UserFormDialog({ user, isSelf = false, onSaved, onClose }: Props
           </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : editing ? 'Save changes' : 'Create account'}</button>
         </div>

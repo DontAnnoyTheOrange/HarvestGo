@@ -138,7 +138,7 @@ export function CropFormDialog({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Save'}</button>
         </div>

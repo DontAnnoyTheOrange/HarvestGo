@@ -71,7 +71,7 @@ export function UsersManager() {
                 <th scope="col" className="p-3">Email</th>
                 <th scope="col" className="p-3">Role</th>
                 <th scope="col" className="p-3">Status</th>
-                <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
+                <th scope="col" className="p-3">Actions</th>
               </tr>
             </thead>
             <tbody>

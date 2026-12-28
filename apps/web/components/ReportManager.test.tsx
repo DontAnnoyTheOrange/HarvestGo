@@ -27,6 +27,7 @@ vi.mock('./Dialog', () => ({
   inputClass: '',
   primaryButton: '',
   secondaryButton: '',
+  destructiveButton: '',
 }));
 
 import { ReportManager } from './ReportManager';

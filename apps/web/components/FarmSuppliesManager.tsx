@@ -124,7 +124,7 @@ export function FarmSuppliesManager() {
       {supplies.state.status === 'error' && (
         <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
           Could not load farm supplies. Check your connection, then retry.
-          <button onClick={supplies.reload} className="ml-2 underline">Try again</button>
+          <button onClick={supplies.reload} className={`${secondaryButton} ml-2`}>Try again</button>
         </div>
       )}
       {supplies.state.status === 'ready' && supplies.state.data.supplies.length === 0 && (

@@ -49,7 +49,7 @@ export function ResetPasswordDialog({ user, onSaved, onClose }: { user: ManagedU
           <input id="confirmPassword" type={show ? 'text' : 'password'} value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputClass} autoComplete="new-password" />
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show passwords</label>
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Saving...' : 'Set new password'}</button>
         </div>

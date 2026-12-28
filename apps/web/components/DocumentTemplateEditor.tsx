@@ -9,7 +9,7 @@ import {
   type ReportTemplateDocument,
 } from '@harvestgo/shared';
 import { ApiRequestError, apiFetch, apiFetchBlob } from '@/lib/api';
-import { Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
+import { destructiveButton, Dialog, inputClass, primaryButton, secondaryButton } from './Dialog';
 
 type TemplatePage = ReportTemplateDocument['pages'][number];
 type TemplateElement = TemplatePage['elements'][number];
@@ -817,7 +817,7 @@ export function DocumentTemplateEditor({
             {draftMessage && <p role="status" className="text-sm text-leaf-900/70">{draftMessage}</p>}
             {draftLoading && <p role="status" className="text-sm text-leaf-900/70">Checking for a saved draft…</p>}
             {draftLoadError && <p role="alert" className="text-sm text-red-800">{draftLoadError}</p>}
-            {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not load the published template. <button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} className="font-semibold underline">Retry</button></p>}
+            {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not load the published template. <button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} className={secondaryButton}>Retry</button></p>}
             {draft && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfe8df] bg-white p-3 shadow-sm"><p className="text-sm"><span className="font-semibold">Saved draft:</span> {draft.document.name}</p><div className="flex gap-2"><button type="button" onClick={() => startFrom(draft.document)} className={primaryButton}>Resume saved draft</button><button type="button" onClick={() => void discardDraft()} disabled={busy} className={secondaryButton}>Discard draft</button></div></div>}
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <section aria-label="Template library" className="space-y-4">
@@ -844,7 +844,7 @@ export function DocumentTemplateEditor({
                         if (document && !window.confirm('Replace the current unsaved design with this template?')) return;
                         const selected = option.type === 'official' ? officialTemplate : option.binding ? boundStarterDocument(option.name, option.binding) : blankDocument();
                         if (selected) startFrom(selected);
-                      }} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#228b3b] hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#228b3b] disabled:cursor-not-allowed disabled:opacity-55" aria-label={option.name}>
+                      }} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition enabled:hover:-translate-y-0.5 enabled:hover:border-[#228b3b] enabled:hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#228b3b] disabled:cursor-not-allowed disabled:opacity-55" aria-label={option.name}>
                         <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[#eef3ee] p-4">
                           <div className="relative h-full w-[62%] overflow-hidden rounded-sm bg-white p-3 shadow-md transition group-hover:scale-[1.03]">
                             <div className="flex items-center gap-1 border-b border-[#e2e8e2] pb-2"><span className="h-3 w-3 rounded-full bg-[#228b3b]" /><span className="text-[6px] font-bold text-[#14532d]">HarvestGo</span></div>
@@ -896,8 +896,8 @@ export function DocumentTemplateEditor({
                   <span role="status" aria-live="polite" className="block text-xs text-slate-500">{busy ? 'Saving…' : draftMessage ?? 'Changes are not saved automatically.'}</span>
                 </label>
                 <div className="hidden items-center gap-1 border-l border-slate-200 pl-3 sm:flex">
-                  <button type="button" onClick={undo} disabled={historyPast.length === 0} aria-label="Undo" title="Undo" className="rounded-lg p-2 text-slate-600 hover:bg-[#f3f7f3] disabled:opacity-35">↶</button>
-                  <button type="button" onClick={redo} disabled={historyFuture.length === 0} aria-label="Redo" title="Redo" className="rounded-lg p-2 text-slate-600 hover:bg-[#f3f7f3] disabled:opacity-35">↷</button>
+                  <button type="button" onClick={undo} disabled={historyPast.length === 0} aria-label="Undo" title="Undo" className="rounded-lg p-2 text-slate-600 enabled:hover:bg-[#f3f7f3] disabled:opacity-35">↶</button>
+                  <button type="button" onClick={redo} disabled={historyFuture.length === 0} aria-label="Redo" title="Redo" className="rounded-lg p-2 text-slate-600 enabled:hover:bg-[#f3f7f3] disabled:opacity-35">↷</button>
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -931,7 +931,7 @@ export function DocumentTemplateEditor({
                     <button key={option.name} type="button" disabled={option.type === 'official' && !officialTemplate} onClick={() => {
                       const next = option.type === 'official' ? officialTemplate : option.binding ? boundStarterDocument(option.name, option.binding) : blankDocument();
                       if (next && window.confirm(`Load "${option.name}"? This replaces the current editor contents.`)) startFrom(next);
-                    }} className="group min-w-0 rounded-lg border border-[#e2e8e2] p-2 text-left transition hover:border-[#228b3b] hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+                    }} className="group min-w-0 rounded-lg border border-[#e2e8e2] p-2 text-left transition enabled:hover:border-[#228b3b] enabled:hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
                       <span className="mb-2 flex h-24 items-center justify-center rounded bg-[#f2f5f2] p-2">
                         <span className="flex h-full w-3/4 flex-col gap-1 rounded-sm bg-white p-2 shadow">
                           <span className="h-1 w-3/4 rounded bg-[#14532d]" />
@@ -947,7 +947,7 @@ export function DocumentTemplateEditor({
                   ))}
                 </div>
                 {draft && <button type="button" onClick={() => startFrom(draft.document)} className="flex w-full items-center gap-2 rounded-lg border border-[#e2e8e2] p-2 text-left hover:bg-[#f5f8f5]"><span className="grid h-9 w-8 place-items-center rounded bg-[#e8f5e9] text-[#14532d]">▤</span><span className="min-w-0"><span className="block truncate text-xs font-semibold">Recent: {draft.document.name}</span><span className="block text-[10px] text-slate-500">Saved draft</span></span></button>}
-                {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">Published template unavailable. <button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} className="font-semibold underline">Retry</button></p>}
+                {officialTemplateError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">Published template unavailable. <button type="button" onClick={() => setOfficialTemplateReload((value) => value + 1)} className={secondaryButton}>Retry</button></p>}
                 <details className="border-t border-[#e2e8e2] pt-3">
                   <summary className="cursor-pointer text-sm font-semibold text-slate-700">Document details</summary>
                   <div className="mt-2 space-y-2">
@@ -1108,7 +1108,7 @@ export function DocumentTemplateEditor({
                           ['Text', 'T', 'paragraph'], ['Image', '▧', 'photo_group'], ['Table', '▦', 'table'],
                           ['Chart', '▥', null], ['Shape', '◇', null], ['Line', '／', 'divider'],
                         ] as const).map(([label, icon, type]) => (
-                          <button key={label} type="button" disabled={!type} title={!type ? `${label} elements are not supported by the current report template and PDF renderer.` : `Add ${label.toLowerCase()}`} onClick={() => { if (type) addElement(type); }} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-[#e2e8e2] bg-white text-xs font-medium text-slate-700 transition hover:border-[#228b3b] hover:bg-[#f7fcf7] disabled:cursor-not-allowed disabled:opacity-45">
+                          <button key={label} type="button" disabled={!type} title={!type ? `${label} elements are not supported by the current report template and PDF renderer.` : `Add ${label.toLowerCase()}`} onClick={() => { if (type) addElement(type); }} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-[#e2e8e2] bg-white text-xs font-medium text-slate-700 transition enabled:hover:border-[#228b3b] enabled:hover:bg-[#f7fcf7] disabled:cursor-not-allowed disabled:opacity-45">
                             <span className="text-xl text-[#14532d]" aria-hidden="true">{icon}</span>{label}
                           </button>
                         ))}
@@ -1309,7 +1309,7 @@ export function DocumentTemplateEditor({
                                 <button type="button" aria-label="Move element up" disabled={selectedElementIndex <= 0} onClick={() => moveElement(-1)} className={secondaryButton}>↑</button>
                                 <button type="button" aria-label="Move element down" disabled={selectedElementIndex < 0 || selectedElementIndex >= selectedPage.elements.length - 1} onClick={() => moveElement(1)} className={secondaryButton}>↓</button>
                               </div>
-                              <button type="button" onClick={removeElement} className="rounded-lg border-2 border-red-700 px-3 py-2 text-sm font-semibold text-red-700">Remove element</button>
+                              <button type="button" onClick={removeElement} className={destructiveButton}>Remove element</button>
                             </div>
                           </div>
                         )}
@@ -1327,7 +1327,7 @@ export function DocumentTemplateEditor({
                 <div><h3 className="text-sm font-bold text-slate-800">Pages</h3><p className="text-xs text-slate-500">Drag to reorder · select to edit</p></div>
                 <div className="flex gap-2">
                   <button type="button" onClick={duplicatePage} disabled={document.pages.length >= 50} className={secondaryButton}>Duplicate page</button>
-                  <button type="button" onClick={removePage} disabled={document.pages.length <= 1} className={`${secondaryButton} !px-3 !text-red-700`}>Delete page</button>
+                  <button type="button" onClick={removePage} disabled={document.pages.length <= 1} className={`${destructiveButton} !px-3`}>Delete page</button>
                   <button type="button" onClick={addPage} disabled={document.pages.length >= 50} className={primaryButton}>＋ Add page</button>
                 </div>
               </div>
@@ -1351,13 +1351,13 @@ export function DocumentTemplateEditor({
                     </button>
                     <span className="block truncate px-1 pt-1 text-center text-xs font-medium text-slate-700">{index + 1}. {page.name}</span>
                     <div className="mt-1 flex justify-center gap-1">
-                      <button type="button" onClick={() => movePageById(page.id, -1)} disabled={index === 0} aria-label={`Move ${page.name} up`} className="rounded px-2 text-xs text-slate-500 hover:bg-[#f3f5f3] disabled:opacity-30">↑</button>
-                      <button type="button" onClick={() => movePageById(page.id, 1)} disabled={index === document.pages.length - 1} aria-label={`Move ${page.name} down`} className="rounded px-2 text-xs text-slate-500 hover:bg-[#f3f5f3] disabled:opacity-30">↓</button>
+                      <button type="button" onClick={() => movePageById(page.id, -1)} disabled={index === 0} aria-label={`Move ${page.name} up`} className="rounded px-2 text-xs text-slate-500 enabled:hover:bg-[#f3f5f3] disabled:opacity-30">↑</button>
+                      <button type="button" onClick={() => movePageById(page.id, 1)} disabled={index === document.pages.length - 1} aria-label={`Move ${page.name} down`} className="rounded px-2 text-xs text-slate-500 enabled:hover:bg-[#f3f5f3] disabled:opacity-30">↓</button>
                     </div>
                   </li>
                 ))}
                 <li className="w-28 shrink-0">
-                  <button type="button" onClick={addPage} disabled={document.pages.length >= 50} className="flex aspect-[3/4] w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#b8cbb8] bg-[#f7faf7] text-2xl text-[#228b3b] hover:bg-[#e8f5e9] disabled:opacity-40">＋<span className="mt-1 text-xs font-medium">Add Page</span></button>
+                  <button type="button" onClick={addPage} disabled={document.pages.length >= 50} className="flex aspect-[3/4] w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#b8cbb8] bg-[#f7faf7] text-2xl text-[#228b3b] enabled:hover:bg-[#e8f5e9] disabled:opacity-40">＋<span className="mt-1 text-xs font-medium">Add Page</span></button>
                 </li>
               </ol>
             </section>

@@ -13,7 +13,7 @@ export function DocumentViewDialog({ record, onClose }: { record: DocumentRecord
       {link.state.status === 'loading' && <p role="status" className="text-leaf-900/70">Getting the file...</p>}
       {link.state.status === 'error' && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
-          {link.state.message} <button onClick={link.reload} className="underline">Try again</button>
+          {link.state.message} <button onClick={link.reload} className={secondaryButton}>Try again</button>
         </div>
       )}
       {link.state.status === 'ready' && (

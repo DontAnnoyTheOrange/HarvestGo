@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ROLE_LABELS, type Role, type SessionUser } from '@harvestgo/shared';
 import { apiFetch } from '@/lib/api';
 import { useSession } from '@/lib/useSession';
+import { primaryButton } from './Dialog';
 
 const UserContext = createContext<SessionUser | null>(null);
 
@@ -148,7 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="p-8">
         <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900">{state.message}</p>
-        <button onClick={() => void reload()} className="mt-4 rounded-lg bg-leaf-700 px-4 py-2 font-semibold text-white">Try again</button>
+        <button onClick={() => void reload()} className={`${primaryButton} mt-4`}>Try again</button>
       </div>
     );
   }
@@ -232,7 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
               <button
                 onClick={() => void logout()} disabled={loggingOut}
-                className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white/10 px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white/10 px-2 text-sm font-semibold text-white transition-colors enabled:hover:bg-white/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Icon name="logout" />{loggingOut ? 'Logging out...' : 'Log out'}
               </button>

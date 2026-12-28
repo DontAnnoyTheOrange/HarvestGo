@@ -11,7 +11,7 @@ import {
 import { amount3, peso, QUARTER_LABELS, showDate } from '@/lib/format';
 import { useApi, type ApiState } from '@/lib/useApi';
 import { useCurrentUser } from './AppShell';
-import { inputClass, secondaryButton } from './Dialog';
+import { inputClass, primaryButton, secondaryButton } from './Dialog';
 
 function Card({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
@@ -375,7 +375,7 @@ export function DashboardHome() {
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-green-100">Kabutihan Farm</p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Growing better, together.</h2>
           <p className="mt-2 max-w-lg text-sm text-white/85">Keep your farm records, harvests, and reports moving in one place.</p>
-          <Link href="/harvests" className="mt-5 inline-flex rounded-lg bg-leaf-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-white/40">
+          <Link href="/harvests" className={`${primaryButton} mt-5`}>
             View harvest &amp; sales
           </Link>
         </div>

@@ -91,7 +91,7 @@ export function ActivityManager() {
       {problem && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 font-medium text-red-900">{problem}</p>}
       {types.state.status === 'error' && (
         <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
-          Could not load the participant types. <button onClick={types.reload} className="underline">Try again</button>
+          Could not load the participant types. <button onClick={types.reload} className={secondaryButton}>Try again</button>
         </p>
       )}
 
@@ -149,7 +149,7 @@ export function ActivityManager() {
                   <th scope="col" className="p-3">Participants</th>
                   <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3">Recorded by</th>
-                  <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
+                  <th scope="col" className="p-3">Actions</th>
                 </tr>
               </thead>
               <tbody>

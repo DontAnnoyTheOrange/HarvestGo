@@ -49,6 +49,7 @@ vi.mock('./Dialog', () => ({
   inputClass: '',
   primaryButton: '',
   secondaryButton: '',
+  destructiveButton: '',
 }));
 
 import { ApiRequestError } from '@/lib/api';

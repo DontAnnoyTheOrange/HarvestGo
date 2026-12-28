@@ -186,7 +186,7 @@ export function HarvestManager() {
                   <th scope="col" className="p-3">Notes</th>
                   <th scope="col" className="p-3">Status</th>
                   <th scope="col" className="p-3">Recorded by</th>
-                  <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
+                  <th scope="col" className="p-3">Actions</th>
                 </tr>
               </thead>
               <tbody>

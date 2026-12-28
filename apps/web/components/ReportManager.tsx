@@ -155,7 +155,7 @@ export function ReportManager() {
 
       {template.state.status === 'error' && (
         <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
-          {template.state.message} <button onClick={template.reload} className="underline">Try again</button>
+          {template.state.message} <button onClick={template.reload} className={secondaryButton}>Try again</button>
         </p>
       )}
       {template.state.status === 'ready' && !active && (
@@ -219,7 +219,7 @@ export function ReportManager() {
                   } else {
                     setOpen({ kind: 'document-template' });
                   }
-                }} disabled={!isManager && card.kind !== 'active'} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#228b3b] hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0">
+                }} disabled={!isManager && card.kind !== 'active'} className="group overflow-hidden rounded-xl border border-[#e2e8e2] bg-white text-left shadow-sm transition enabled:hover:-translate-y-0.5 enabled:hover:border-[#228b3b] enabled:hover:shadow-md disabled:cursor-default">
                   <span className="relative flex h-40 items-center justify-center overflow-hidden bg-[#eff4ef] p-3">
                     <span className="flex h-full w-[55%] flex-col overflow-hidden rounded-sm bg-white p-3 shadow-md transition group-hover:scale-[1.03]">
                       <span className="flex items-center gap-1 border-b border-[#e2e8e2] pb-2"><span className="h-3 w-3 rounded-full bg-[#228b3b]" /><span className="text-[7px] font-bold text-[#14532d]">HarvestGo</span></span>
@@ -354,7 +354,7 @@ export function ReportManager() {
                   <th scope="col" className="p-3 text-right">Photos</th>
                   <th scope="col" className="p-3 text-right">Size</th>
                   <th scope="col" className="p-3">Status</th>
-                  <th scope="col" className="p-3"><span className="sr-only">Actions</span></th>
+                  <th scope="col" className="p-3">Actions</th>
                 </tr>
               </thead>
               <tbody>

@@ -146,7 +146,7 @@ export function DocumentUploadDialog({ onSaved, onClose }: { onSaved: (message: 
           Photos can show identifiable people. Make sure the people shown agree to it before you upload.
         </p>
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? 'Uploading...' : 'Upload'}</button>
         </div>

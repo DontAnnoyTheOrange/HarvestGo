@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { destructiveButton, primaryButton, secondaryButton } from './Dialog';
+import { destructiveButton, outlineButton, secondaryButton } from './Dialog';
 
 type Action = { label: string; onSelect: () => void; destructive?: boolean; icon: 'edit' | 'replace' | 'archive' };
 
@@ -63,7 +63,7 @@ export function DocumentRowActions({ label, directAction, actions }: { label: st
 
   return (
     <div className="flex shrink-0 items-center justify-end gap-2 whitespace-nowrap">
-      <button type="button" onClick={directAction} className={`${primaryButton} min-h-9 px-3 py-1.5`} aria-label={`View ${label}`}>View</button>
+      <button type="button" onClick={directAction} className={`${outlineButton} min-h-9 px-3 py-1.5`} aria-label={`View ${label}`}>View</button>
       {singleAction && <button type="button" onClick={singleAction.onSelect} className={`${singleAction.destructive ? destructiveButton : secondaryButton} min-h-9 px-3 py-1.5`} aria-label={`${singleAction.label} ${label}`}>{singleAction.label}</button>}
       {actions.length >= 2 && <>
         <button ref={triggerRef} type="button" aria-label={`More actions for ${label}`} aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((value) => !value)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-400/35" title="More actions">

@@ -110,7 +110,7 @@ export function GenerateReportDialog({ template, onDone, onClose }: {
           <h3 id="g-review" className="mb-2 font-semibold">1. Review the numbers</h3>
           {preview.state.status === 'loading' && <p role="status" className="text-sm text-leaf-900/60">Adding up the quarter...</p>}
           {preview.state.status === 'error' && (
-            <p role="alert" className="text-sm text-red-800">{preview.state.message} <button onClick={preview.reload} className="underline">Try again</button></p>
+            <p role="alert" className="text-sm text-red-800">{preview.state.message} <button onClick={preview.reload} className={secondaryButton}>Try again</button></p>
           )}
           {preview.state.status === 'ready' && <Summary d={preview.state.data.data} />}
           <p className="mt-1 text-xs text-leaf-900/60">{showDate(range.from)} to {showDate(range.to)}. These come straight from your records.</p>
@@ -154,7 +154,7 @@ export function GenerateReportDialog({ template, onDone, onClose }: {
         {error && <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm font-medium text-red-900">{error}</p>}
         {busy && <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm">Making your PDF. This can take up to a minute, please wait...</p>}
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>Cancel</button>
           <button type="button" onClick={() => void generate()} disabled={busy || preview.state.status === 'error'} className={primaryButton}>
             {busy ? 'Making the PDF...' : `${photosOn ? '' : '2. '}Make the report`}
